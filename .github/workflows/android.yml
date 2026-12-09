@@ -1,27 +1,62 @@
 name: Android build
+
 on: [push, workflow_dispatch]
-permissions: { contents: read }
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download externally authored source archive
+
+      - name: Download and verify externally authored source archive
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download source-preview-0.1 --repo "$GITHUB_REPOSITORY" --pattern 'Masar-source-v0.3.2.zip'
           echo '992f1dc9d978e14f3ec15a619141b0d1d2d2653364e54a13df009edfcd03114b  Masar-source-v0.3.2.zip' | sha256sum --check
-          mkdir project && unzip -q Masar-source-v0.3.2.zip -d project
+          mkdir project
+          unzip -q Masar-source-v0.3.2.zip -d project
+
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
+        with:
+          gradle-version: '8.9'
+
       - name: Unit tests, lint, and debug APK
         working-directory: project
-        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee ci-build.log
+
       - uses: actions/upload-artifact@v4
         with:
           name: masar-debug-v0.3.2
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            project/app/build/outputs/apk/debug/app-debug.apk
+            project/ci-build.log
+            project/app/build/reports/lint-results-debug.html
+            project/app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: error
+
+      - name: Publish debug APK to GitHub Release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk='project/app/build/outputs/apk/debug/app-debug.apk'
+          tag='masar-v0.3.2-debug'
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" \
+              --title 'Masar debug APK (source archive v0.3.2)' \
+              --notes 'Debug APK built by GitHub Actions from the externally authored Masar source archive. CI unit tests and Android Lint run before packaging. No physical Redmi Note 14 5G / HyperOS 2 test is claimed.' \
+              --prerelease
+          fi
