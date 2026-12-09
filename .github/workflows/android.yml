@@ -1,62 +1,54 @@
-name: Android build
-
+name: Masar Flutter build
 on: [push, workflow_dispatch]
-
 permissions:
   contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Download and verify externally authored source archive
+      - name: Import externally authored Flutter files once
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download source-preview-0.1 --repo "$GITHUB_REPOSITORY" --pattern 'Masar-source-v0.3.2.zip'
-          echo '992f1dc9d978e14f3ec15a619141b0d1d2d2653364e54a13df009edfcd03114b  Masar-source-v0.3.2.zip' | sha256sum --check
-          mkdir project
-          unzip -q Masar-source-v0.3.2.zip -d project
-
+          if [ ! -f flutter_masar/pubspec.yaml ]; then
+            gh release download source-preview-0.1 --repo "$GITHUB_REPOSITORY" --pattern 'Masar-Flutter-reviewed.zip'
+            echo '4afccec3d105a800b85195529154281cfc082aa8cbb4e0b9c31e4f5962a7ac31  Masar-Flutter-reviewed.zip' | sha256sum --check
+            unzip -q Masar-Flutter-reviewed.zip 'flutter_masar/*'
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add flutter_masar
+            git commit -m 'Import externally authored Masar Flutter project'
+            git push origin HEAD:main
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: subosito/flutter-action@v2
         with:
-          gradle-version: '8.9'
-
-      - name: Unit tests, lint, and debug APK
-        working-directory: project
+          flutter-version: '3.27.4'
+          channel: stable
+          cache: true
+      - name: Prepare Android platform scaffold
         run: |
-          set -o pipefail
-          gradle --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee ci-build.log
-
+          flutter create --platforms=android --org org.masar --project-name focus --android-language java generated
+          cp -a flutter_masar/. generated/
+      - name: Analyze, test and build
+        working-directory: generated
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+          flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: masar-debug-v0.3.2
-          path: |
-            project/app/build/outputs/apk/debug/app-debug.apk
-            project/ci-build.log
-            project/app/build/reports/lint-results-debug.html
-            project/app/build/test-results/testDebugUnitTest/*.xml
+          name: masar-flutter-debug
+          path: generated/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
-
-      - name: Publish debug APK to GitHub Release
-        continue-on-error: true
+      - name: Publish debug APK to new prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk='project/app/build/outputs/apk/debug/app-debug.apk'
-          tag='masar-v0.3.2-debug'
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" \
-              --title 'Masar debug APK (source archive v0.3.2)' \
-              --notes 'Debug APK built by GitHub Actions from the externally authored Masar source archive. CI unit tests and Android Lint run before packaging. No physical Redmi Note 14 5G / HyperOS 2 test is claimed.' \
-              --prerelease
-          fi
+          tag="masar-flutter-debug-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" generated/build/app/outputs/flutter-apk/app-debug.apk --repo "$GITHUB_REPOSITORY" --title "Masar Flutter debug ${GITHUB_RUN_NUMBER}" --notes 'Flutter debug build. CI analyzes and tests before building. Not tested on a physical Redmi or HyperOS device.' --prerelease
