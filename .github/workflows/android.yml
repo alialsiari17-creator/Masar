@@ -1,0 +1,31 @@
+name: Android build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download externally authored source draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download source-preview-0.1 --repo "$GITHUB_REPOSITORY" --pattern 'Masar-source-draft.zip'
+          echo '4a2019303ec4222f7d289222c674bef5cc4ab22227a131108b1b59cb5ac561be  Masar-source-draft.zip' | sha256sum --check
+          mkdir project && unzip -q Masar-source-draft.zip -d project
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Test and build
+        working-directory: project
+        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masar-debug-apk
+          path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
