@@ -1,0 +1,55 @@
+name: Masar Flutter arm64 release
+on: [workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: stable
+          cache: true
+      - name: Prepare Android platform scaffold
+        run: |
+          flutter create --platforms=android --org org.masar --project-name focus --android-language java generated
+          cp -a flutter_masar/. generated/
+      - name: Analyze, test, and build optimized ARM64 release APK
+        working-directory: generated
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+          flutter build apk --release --target-platform android-arm64
+      - name: Verify APK size, ABI contents, and signature
+        run: |
+          apk="generated/build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$apk"
+          echo "APK bytes: $(stat -c '%s' "$apk")"
+          sha256sum "$apk"
+          unzip -Z1 "$apk" | grep '^lib/'
+          if unzip -Z1 "$apk" | grep -Eq '^lib/(x86|x86_64|armeabi-v7a)/'; then
+            echo 'Unexpected non-ARM64 native library found' >&2
+            exit 1
+          fi
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner"
+          "$apksigner" verify --verbose --print-certs "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masar-arm64-release-apk
+          path: generated/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish optimized release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="masar-flutter-arm64-release-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" generated/build/app/outputs/flutter-apk/app-release.apk --repo "$GITHUB_REPOSITORY" --title "Masar optimized ARM64 release ${GITHUB_RUN_NUMBER}" --notes 'Flutter release-mode APK compiled for ARM64 only. CI analyzes and tests before building and verifies the APK signature and packaged native ABIs. No user release keystore was available, so the generated Flutter scaffold signing configuration is used; installing over an APK signed by a different key may require uninstalling it first.' --prerelease
