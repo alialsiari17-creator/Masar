@@ -10,9 +10,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download source-preview-0.1 --repo "$GITHUB_REPOSITORY" --pattern 'Masar-source-v0.3.1.zip'
-          echo '40f881fe218b98798b202b797d5c0b1f0252845fbfaae74e6f855f569453a8b2  Masar-source-v0.3.1.zip' | sha256sum --check
-          mkdir project && unzip -q Masar-source-v0.3.1.zip -d project
+          gh release download source-preview-0.1 --repo "$GITHUB_REPOSITORY" --pattern 'Masar-source-v0.3.2.zip'
+          echo '992f1dc9d978e14f3ec15a619141b0d1d2d2653364e54a13df009edfcd03114b  Masar-source-v0.3.2.zip' | sha256sum --check
+          mkdir project && unzip -q Masar-source-v0.3.2.zip -d project
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
@@ -22,6 +22,6 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: masar-debug-v0.3.1
+          name: masar-debug-v0.3.2
           path: project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
