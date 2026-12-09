@@ -1,4 +1,4 @@
-name: Masar Flutter build
+name: Masar Flutter release
 on: [push, workflow_dispatch]
 permissions:
   contents: write
@@ -7,20 +7,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Import externally authored Flutter files once
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ ! -f flutter_masar/pubspec.yaml ]; then
-            gh release download source-preview-0.1 --repo "$GITHUB_REPOSITORY" --pattern 'Masar-Flutter-reviewed.zip'
-            echo '4afccec3d105a800b85195529154281cfc082aa8cbb4e0b9c31e4f5962a7ac31  Masar-Flutter-reviewed.zip' | sha256sum --check
-            unzip -q Masar-Flutter-reviewed.zip 'flutter_masar/*'
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add flutter_masar
-            git commit -m 'Import externally authored Masar Flutter project'
-            git push origin HEAD:main
-          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,21 +20,32 @@ jobs:
         run: |
           flutter create --platforms=android --org org.masar --project-name focus --android-language java generated
           cp -a flutter_masar/. generated/
-      - name: Analyze, test and build
+      - name: Analyze and test
         working-directory: generated
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos
+          flutter analyze
           flutter test
-          flutter build apk --debug
+      - name: Build ARM64 release APK
+        working-directory: generated
+        run: flutter build apk --release --target-platform android-arm64
+      - name: Verify package size
+        id: apk
+        run: |
+          apk="generated/build/app/outputs/flutter-apk/app-release.apk"
+          size=$(stat -c '%s' "$apk")
+          echo "size=$size" >> "$GITHUB_OUTPUT"
+          sha256sum "$apk"
+          echo "APK size: $size bytes"
+          test "$size" -le 20000000
       - uses: actions/upload-artifact@v4
         with:
-          name: masar-flutter-debug
-          path: generated/build/app/outputs/flutter-apk/app-debug.apk
+          name: masar-modern-arm64-release
+          path: generated/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-      - name: Publish debug APK to new prerelease
+      - name: Publish tested APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="masar-flutter-debug-${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" generated/build/app/outputs/flutter-apk/app-debug.apk --repo "$GITHUB_REPOSITORY" --title "Masar Flutter debug ${GITHUB_RUN_NUMBER}" --notes 'Flutter debug build. CI analyzes and tests before building. Not tested on a physical Redmi or HyperOS device.' --prerelease
+          tag="masar-modern-arm64-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" generated/build/app/outputs/flutter-apk/app-release.apk --repo "$GITHUB_REPOSITORY" --title "Masar modern ARM64 ${GITHUB_RUN_NUMBER}" --notes "Flutter analyze and tests passed before release build. APK size: ${{ steps.apk.outputs.size }} bytes. ARM64 only; not tested on a physical Redmi or HyperOS device."

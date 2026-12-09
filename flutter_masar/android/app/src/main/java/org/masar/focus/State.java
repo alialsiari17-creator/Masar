@@ -38,5 +38,9 @@ public final class State {
         if(status(c)!=RUNNING || left(c)>0) return false;
         return prefs(c).edit().putInt("state",DONE).putLong("base",0L).commit();
     }
-    public static synchronized void end(Context c) { prefs(c).edit().putInt("state",IDLE).putLong("base",0L).commit(); }
+    public static synchronized void end(Context c) {
+        prefs(c).edit().putInt("state",IDLE).putLong("base",0L).putLong("total",0L)
+            .putString("task","").putLong("startElapsed",0L).putLong("startWall",0L)
+            .putLong("deadlineWall",0L).commit();
+    }
 }
