@@ -98,6 +98,26 @@ void main() {
     expect(at.previous?.title, 'بداية اليوم'); expect(at.current?.title, 'تركيز'); expect(at.next?.title, 'استراحة');
     final after = resolveFlow(tasks, 660); expect(after.current, isNull); expect(after.previous?.title, 'استراحة'); expect(after.next, isNull);
   });
+  test('Flow delay proposals shift selected and later tasks and preserve details', () {
+    const tasks = [
+      FlowTask(title: 'الأولى', startMinute: 480, endMinute: 540),
+      FlowTask(title: 'الثانية', startMinute: 570, endMinute: 630,
+        subtasks: ['مراجعة'], completedSubtasks: [true], resumeNote: 'ابدأ من الجدول'),
+      FlowTask(title: 'الثالثة', startMinute: 660, endMinute: 720),
+    ];
+    final result = proposeFlowReschedule(tasks, 1, 25);
+    expect(result.map((t) => [t.startMinute, t.endMinute]).toList(), [[480, 540], [595, 655], [685, 745]]);
+    expect(result[1].completedSubtaskCount, 1); expect(result[1].resumeNote, 'ابدأ من الجدول');
+    expect(validFlowTasks(result), isTrue);
+  });
+  test('Flow delay proposals reject invalid selections, durations and end-of-day overflow', () {
+    const tasks = [FlowTask(title: 'آخر اليوم', startMinute: 1400, endMinute: 1430)];
+    expect(() => proposeFlowReschedule(tasks, -1, 10), throwsFormatException);
+    expect(() => proposeFlowReschedule(tasks, 0, 0), throwsFormatException);
+    expect(() => proposeFlowReschedule(tasks, 0, 721), throwsFormatException);
+    expect(() => proposeFlowReschedule(tasks, 0, 20), throwsFormatException);
+  });
+
   test('Flow rejects overlaps, reversed intervals and blank titles', () {
     const first = FlowTask(title: 'أ', startMinute: 480, endMinute: 540), second = FlowTask(title: 'ب', startMinute: 540, endMinute: 600);
     expect(validFlowTasks([first, second]), isTrue);
@@ -105,6 +125,32 @@ void main() {
     expect(validFlowTasks([const FlowTask(title: 'خطأ', startMinute: 700, endMinute: 690)]), isFalse);
     expect(validFlowTasks([const FlowTask(title: ' ', startMinute: 700, endMinute: 710)]), isFalse);
   });
+  testWidgets('Flow delay preview requires approval and supports undo', (tester) async {
+    addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+    tester.view.devicePixelRatio = 1; tester.view.physicalSize = const Size(360, 800);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    const tasks = [FlowTask(title: 'مهمة أولى', startMinute: 540, endMinute: 600), FlowTask(title: 'مهمة ثانية', startMinute: 620, endMinute: 680)];
+    final originalJson = jsonEncode(tasks.map((t) => t.toJson()).toList()); fakeFlowData = originalJson;
+    await tester.pumpWidget(const MasarApp()); await tester.pump(const Duration(milliseconds: 80));
+    await tester.scrollUntilVisible(find.text('فلو | خطة اليوم'), 120, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('إدارة')); await tester.tap(find.text('إدارة')); await tester.pumpAndSettle();
+    final reschedule = find.byKey(const ValueKey<String>('flow-reschedule'));
+    await tester.ensureVisible(reschedule); await tester.tap(reschedule); await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey<String>('flow-delay-minutes')), '15');
+    await tester.tap(find.text('مراجعة الاقتراح')); await tester.pumpAndSettle();
+    expect(find.textContaining('بعد: 09:15–10:15'), findsOneWidget);
+    expect(find.textContaining('بعد: 10:35–11:35'), findsOneWidget);
+    expect(savedFlowData, isEmpty, reason: 'reviewing must not save the proposal');
+    await tester.tap(find.byKey(const ValueKey<String>('flow-reschedule-confirm'))); await tester.pump(const Duration(milliseconds: 100));
+    expect(savedFlowData, isNotEmpty);
+    final shifted = (jsonDecode(savedFlowData.last) as List).cast<Map>();
+    expect(shifted[0]['startMinute'], 540); expect(shifted[1]['startMinute'], 635);
+    await tester.tap(find.text('تراجع')); await tester.pump(const Duration(milliseconds: 100));
+    expect(jsonDecode(savedFlowData.last), jsonDecode(originalJson)); expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); tester.view.resetViewPadding();
+  });
+
   testWidgets('Flow checklist updates and saves the selected completion state', (tester) async {
     addTearDown(() => tester.platformDispatcher.clearAllTestValues());
     tester.view.devicePixelRatio = 1;

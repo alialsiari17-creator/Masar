@@ -160,6 +160,26 @@ bool validFlowTasks(List<FlowTask> tasks) {
   for(var i=1;i<x.length;i++){if(x[i-1].endMinute>x[i].startMinute)return false;}
   return true;
 }
+
+/// Builds a local, reviewable delay proposal without changing the saved plan.
+/// The selected task and every later task shift equally, preserving durations,
+/// gaps, subtasks, completion states, and resume notes.
+List<FlowTask> proposeFlowReschedule(List<FlowTask> tasks, int startIndex, int delayMinutes) {
+  final ordered = [...tasks]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
+  if (!validFlowTasks(ordered)) throw const FormatException('خطة فلو الحالية غير صالحة');
+  if (startIndex < 0 || startIndex >= ordered.length) throw const FormatException('اختر مهمة صحيحة لبدء التأخير');
+  if (delayMinutes < 1 || delayMinutes > 720) throw const FormatException('اختر تأخيرًا من دقيقة إلى 720 دقيقة');
+  final shifted = <FlowTask>[];
+  for (var i = 0; i < ordered.length; i++) {
+    final task = ordered[i];
+    final offset = i < startIndex ? 0 : delayMinutes;
+    shifted.add(FlowTask(title: task.title, startMinute: task.startMinute + offset,
+      endMinute: task.endMinute + offset, subtasks: task.subtasks,
+      completedSubtasks: task.completedSubtasks, resumeNote: task.resumeNote));
+  }
+  if (!validFlowTasks(shifted)) throw const FormatException('لا تتسع الخطة لبقية اليوم بعد هذا التأخير؛ قلّل المدة أو اختر مهمة أبكر');
+  return shifted;
+}
 String formatFlowMinute(int m) => '${(m~/60).toString().padLeft(2,'0')}:${(m%60).toString().padLeft(2,'0')}';
 
 void main() => runApp(const MasarApp());
@@ -320,6 +340,76 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     controller.dispose();
   }
 
+  Future<void> _openReschedule() async {
+    final original = [..._flowTasks]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
+    if (original.isEmpty) { _showMessage('أضف مهامًا إلى فلو أولًا'); return; }
+    var fromIndex = 0;
+    String? inputError;
+    final delayController = TextEditingController(text: '15');
+    final choice = await showDialog<(int, int)>(context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, refresh) => AlertDialog(
+        title: const Text('اقتراح إعادة جدولة فلو'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('اختر المهمة التي يبدأ عندها التأخير. ستبقى الخطة كما هي حتى تراجع التغيير وتطبقه.'),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(value: fromIndex, isExpanded: true,
+            decoration: const InputDecoration(labelText: 'ابدأ من هذه المهمة'),
+            items: List<DropdownMenuItem<int>>.generate(original.length, (i) => DropdownMenuItem<int>(
+              value: i, child: Text(original[i].title, maxLines: 1, overflow: TextOverflow.ellipsis))),
+            onChanged: (value) { if (value != null) refresh(() => fromIndex = value); }),
+          const SizedBox(height: 8),
+          TextField(key: const ValueKey<String>('flow-delay-minutes'), controller: delayController,
+            keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(labelText: 'مدة التأخير بالدقائق', helperText: 'من 1 إلى 720 دقيقة')),
+          if (inputError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(inputError!, style: const TextStyle(color: Colors.red))),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+          FilledButton(onPressed: () {
+            final minutes = int.tryParse(delayController.text);
+            if (minutes == null || minutes < 1 || minutes > 720) { refresh(() => inputError = 'أدخل مدة صحيحة من 1 إلى 720 دقيقة'); return; }
+            Navigator.pop(dialogContext, (fromIndex, minutes));
+          }, child: const Text('مراجعة الاقتراح')),
+        ],
+      )),
+    );
+    delayController.dispose();
+    if (choice == null || !mounted) return;
+    late final List<FlowTask> proposed;
+    try { proposed = proposeFlowReschedule(original, choice.$1, choice.$2); }
+    on FormatException catch (error) { _showMessage(error.message.toString()); return; }
+    final firstChanged = choice.$1;
+    final apply = await showDialog<bool>(context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('راجع الخطة قبل تطبيقها'),
+        content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('ستتأخر ${proposed.length - firstChanged} مهمة بمقدار ${choice.$2} دقيقة. المدد والفواصل والخطوات المكتملة ستبقى محفوظة.'),
+            const SizedBox(height: 8),
+            ...List<Widget>.generate(proposed.length - firstChanged, (offset) {
+              final index = firstChanged + offset; final before = original[index]; final after = proposed[index];
+              return ListTile(dense: true, contentPadding: EdgeInsets.zero,
+                title: Text(before.title, textAlign: TextAlign.right),
+                subtitle: Text('قبل: ${formatFlowMinute(before.startMinute)}–${formatFlowMinute(before.endMinute)}\nبعد: ${formatFlowMinute(after.startMinute)}–${formatFlowMinute(after.endMinute)}', textAlign: TextAlign.right));
+            }),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+          FilledButton(key: const ValueKey<String>('flow-reschedule-confirm'), onPressed: () => Navigator.pop(dialogContext, true), child: const Text('تطبيق التعديل')),
+        ],
+      ),
+    );
+    if (apply != true || !mounted) return;
+    await _saveFlowTasks(proposed);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('تم تعديل ${proposed.length - firstChanged} مهمة في فلو'), duration: const Duration(seconds: 8),
+      action: SnackBarAction(label: 'تراجع', onPressed: () { unawaited(_saveFlowTasks(original)); }),
+    ));
+  }
+
   Future<void> _openFlowEditor() async {
     final controller = _flowTitle;
     controller.clear();
@@ -380,7 +470,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 )),
               ],
             )),
-            DropdownButton<int>(value:_templateWeekday,isExpanded:true,items:List.generate(7,(i)=>DropdownMenuItem(value:i+1,child:Text('قالب ${weekdayNames[i]}'))),onChanged:(v){if(v!=null)refresh(()=>_templateWeekday=v);}),
+            OutlinedButton.icon(key: const ValueKey<String>('flow-reschedule'), onPressed: _openReschedule,
+               icon: const Icon(Icons.schedule_send_rounded), label: const Text('اقتراح إعادة الجدولة')),
+             DropdownButton<int>(value:_templateWeekday,isExpanded:true,items:List.generate(7,(i)=>DropdownMenuItem(value:i+1,child:Text('قالب ${weekdayNames[i]}'))),onChanged:(v){if(v!=null)refresh(()=>_templateWeekday=v);}),
             Wrap(spacing:6,runSpacing:4,children:[
               OutlinedButton.icon(onPressed:()=>_saveWeeklyTemplate(_templateWeekday),icon:Icon(Icons.save_outlined),label:Text('حفظ قالب اليوم')),
               OutlinedButton.icon(onPressed:()=>_applyWeeklyTemplate(_templateWeekday),icon:Icon(Icons.event_repeat_rounded),label:Text('تطبيق القالب')),
