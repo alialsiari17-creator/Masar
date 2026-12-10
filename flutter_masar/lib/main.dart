@@ -196,13 +196,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               }
               return Row(children:[Expanded(child:from),const SizedBox(width:8),Expanded(child:to)]);
             }),
-            FilledButton.icon(onPressed:()async{
+            FilledButton(onPressed:()async{
               final title=controller.text.trim();final task=FlowTask(title:title,startMinute:start.hour*60+start.minute,endMinute:end.hour*60+end.minute);
               final updated=[..._flowTasks,task]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
               if(title.isEmpty){_showMessage('اكتب اسم المهمة أولًا');return;}
               if(!validFlowTasks(updated)){_showMessage('تحقق من الوقت: النهاية بعد البداية، ومن دون تداخل');return;}
               await _saveFlowTasks(updated);controller.clear();if(sc.mounted)refresh((){});
-            },icon:const Icon(Icons.add_rounded),label:const Text('إضافة إلى فلو'),style:FilledButton.styleFrom(backgroundColor:ink,foregroundColor:Colors.white)),
+            },child:const Text('إضافة إلى فلو', textAlign: TextAlign.center, softWrap: true),style:FilledButton.styleFrom(backgroundColor:ink,foregroundColor:Colors.white)),
             if(_flowTasks.isEmpty)const Padding(padding:EdgeInsets.all(14),child:Text('لم تضف مهامًا لهذا اليوم بعد',textAlign:TextAlign.center,style:TextStyle(color:muted)))
             else ..._flowTasks.asMap().entries.map((e)=>ListTile(contentPadding:EdgeInsets.zero,
               title:Text(e.value.title,textAlign:TextAlign.right),subtitle:Text('${formatFlowMinute(e.value.startMinute)} – ${formatFlowMinute(e.value.endMinute)}',textAlign:TextAlign.right),
@@ -739,7 +739,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     final largeText = MediaQuery.textScalerOf(context).scale(12) >= 18;
     final narrow = MediaQuery.sizeOf(context).width < 340;
     if (largeText || narrow) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children:[
         pause, const SizedBox(height:8), finish,
       ]);
     }

@@ -196,6 +196,7 @@ testWidgets('expanded timer keeps controls safe at 200% text scale on compact sc
   await tester.scrollUntilVisible(find.byTooltip('عرض كامل'), 120,
       scrollable: find.byType(Scrollable).first);
   await tester.pump(const Duration(milliseconds: 60));
+  expect(find.byTooltip('عرض كامل').hitTestable(), findsOneWidget, reason: 'fullscreen button must accept taps');
   await tester.tap(find.byTooltip('عرض كامل'));
   // The live timer intentionally keeps its ticker active; use bounded frames.
   await tester.pump(const Duration(milliseconds: 250));
