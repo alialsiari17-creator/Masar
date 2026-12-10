@@ -1,11 +1,5 @@
 # Masar | مسار التركيز
 
-مشروع Flutter لتطبيق Android، بمعرّف الحزمة `org.masar.focus` والإصدار `0.5.3+5`.
+Flutter Android app, package `org.masar.focus`, version `0.6.0+6`. It includes Flow, the native Android timer service, ten timer visualizations, edge-to-edge expanded artwork, separate time digits, and safe-area controls.
 
-تضم الواجهة نظام فلو اليومي ومؤقتًا كبيرًا يفصل الأرقام عن الرسم، مع زر تكبير ومساحة آمنة لأزرار التحكم. التصورات الأربعة هي دائرة تتمدد من المركز، شمعة ينخفض شمعها من الأعلى، الامتلاء الناعم، وساعة رملية. لا يحتوي الاختيار على الحلقات المتتابعة أو نقاط المسار أو النبض الدائري.
-
-فلو يحفظ محليًا مهام اليوم وأوقاتها، ويرتب السابقة والحالية والتالية ويحدّث المهمة الحالية كل ثانية بحسب ساعة الجهاز. يمنع الفترات المتداخلة أو التي تنتهي قبل بدايتها.
-
-للتجميع المحلي: شغّل `flutter pub get` ثم `flutter analyze --no-fatal-infos` و`flutter test`، وبعدها `flutter build apk --release --target-platform android-arm64`. مسار GitHub Actions يتحقق من الحزمة والإصدار وشهادة التوقيع وحجم APK قبل نشره، ويستخدم مفتاحًا ثابتًا من أسرار المستودع فقط. لا تضع المفتاح أو كلمة مروره في المصدر.
-
-تتضمن الاختبارات الحسابات وحدود فلو وقياسات واجهة على ثلاثة مقاسات من WidgetTester. لم يُختبر هذا الإصدار على هاتف فعلي؛ اختبارات Flutter لا تثبت أداء الجهاز أو HyperOS.
+Run `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test`, then `flutter build apk --release --target-platform android-arm64`. Automated widget tests do not establish behavior on a physical phone; this build has not been tested on a physical device. GitHub Actions uses signing secrets only at build time.

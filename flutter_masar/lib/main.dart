@@ -11,10 +11,8 @@ const panelColor = Color(0xFF17252F);
 const mint = Color(0xFFB7F36B);
 const muted = Color(0xFF87949B);
 const shapeNames = <String>[
-  'دائرة تتمدد من المركز',
-  'الشمعة',
-  'الامتلاء الناعم',
-  'الساعة الرملية',
+  'دائرة التمدد', 'الشمعة', 'الامتلاء', 'الساعة الرملية', 'الشروق',
+  'مكعبات', 'نمو النبات', 'القمر', 'الجبل', 'النافذة',
 ];
 
 String clock(int milliseconds) {
@@ -206,7 +204,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _total = nextTotal;
         _activeTask = data['task'] as String? ?? '';
         if (!_loaded) {
-          _visual = (data['visual'] as int? ?? 0).clamp(0, 3).toInt();
+          _visual = (data['visual'] as int? ?? 0).clamp(0, 10).toInt();
           _sound = (data['sound'] as int? ?? 0).clamp(0, 2).toInt();
           _tick = data['tick'] as bool? ?? false;
           _focus = data['focus'] as bool? ?? false;
@@ -335,99 +333,54 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openPreferences() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, updateSheet) => _sheetFrame(
-          context: sheetContext,
-          title: 'تجربة المؤقت',
-          subtitle: 'عدّل التفاصيل بالطريقة التي تناسبك',
-          children: [
-            const SizedBox(height: 20),
-            DropdownButtonFormField<int>(
-              value: _visual,
-              decoration: _inputDecoration('شكل المؤقت', Icons.blur_circular_rounded),
-              items: List.generate(shapeNames.length, (index) => DropdownMenuItem(
-                value: index,
-                child: Text(shapeNames[index]),
-              )),
-              onChanged: (value) {
-                if (value == null) return;
-                updateSheet(() => _visual = value);
-                unawaited(_saveSettings());
-              },
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('تكتكة كل ثانية'),
-              subtitle: const Text('اختيارية ويمكن إيقافها'),
-              value: _tick,
-              onChanged: (value) {
-                updateSheet(() => _tick = value);
-                unawaited(_saveSettings());
-              },
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('وضع التركيز'),
-              subtitle: const Text('تأكيد عند الرجوع، والخروج متاح دائمًا'),
-              value: _focus,
-              onChanged: (value) {
-                updateSheet(() => _focus = value);
-                unawaited(_saveSettings());
-              },
-            ),
-            const Divider(height: 1),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _interval,
-              keyboardType: TextInputType.number,
-              decoration: _inputDecoration('تذكير دوري بالدقائق، صفر لإيقافه', Icons.notifications_active_outlined),
-              onSubmitted: (_) => _saveSettings(),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              value: _sound,
-              decoration: _inputDecoration('نغمة التذكير', Icons.graphic_eq_rounded),
-              items: const [
-                DropdownMenuItem(value: 0, child: Text('صفير قصير')),
-                DropdownMenuItem(value: 1, child: Text('جرس')),
-                DropdownMenuItem(value: 2, child: Text('نغمة رقمية')),
-              ],
-              onChanged: (value) {
-                if (value == null) return;
-                updateSheet(() => _sound = value);
-                unawaited(_saveSettings());
-              },
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  await _saveSettings();
-                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                },
-                icon: const Icon(Icons.check_rounded),
-                label: const Text('حفظ الإعدادات'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'قد تؤثر إعدادات البطارية والإشعارات في استمرار الصوت بالخلفية. وضع التركيز لا يمنع المكالمات أو أزرار النظام.',
-              style: TextStyle(color: muted, fontSize: 12, height: 1.6),
-            ),
-          ],
-        ),
-      ),
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(builder: (sheetContext, updateSheet) => _sheetFrame(
+        context: sheetContext, title: 'تجربة المؤقت',
+        subtitle: 'عشرة تصورات واضحة، ويمكنك إخفاء المؤثر متى شئت.',
+        children: [
+          const SizedBox(height: 15),
+          const Text('اختر شكل المؤقت', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
+          const SizedBox(height: 9),
+          GridView.builder(
+            itemCount: shapeNames.length, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 76),
+            itemBuilder: (context, index) {
+              final selected = _visual == index;
+              return InkWell(borderRadius: BorderRadius.circular(15), onTap: () {
+                updateSheet(() => _visual = index); unawaited(_saveSettings());
+              }, child: Container(padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(color: selected ? const Color(0xFFEAF4DC) : const Color(0xFFF8FAF7),
+                  borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? const Color(0xFF6F9850) : const Color(0xFFE3E9E0), width: selected ? 1.5 : 1)),
+                child: Row(children: [
+                  SizedBox(width: 48, height: 60, child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index)))),
+                  const SizedBox(width: 7), Expanded(child: Text(shapeNames[index], maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink))),
+                  if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF557D3A)),
+                ])));
+            },
+          ),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إخفاء المؤثر المرئي'), subtitle: const Text('يبقى عدّاد الوقت ظاهرًا'),
+            value: _visual == 10, onChanged: (value) { updateSheet(() => _visual = value ? 10 : 0); unawaited(_saveSettings()); }),
+          const Divider(height: 1),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('تكتكة كل ثانية'), subtitle: const Text('اختيارية ويمكن إيقافها'), value: _tick,
+            onChanged: (value) { updateSheet(() => _tick = value); unawaited(_saveSettings()); }),
+          const Divider(height: 1),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('وضع التركيز'), subtitle: const Text('تأكيد عند الرجوع، والخروج متاح دائمًا'), value: _focus,
+            onChanged: (value) { updateSheet(() => _focus = value); unawaited(_saveSettings()); }),
+          const SizedBox(height: 12),
+          TextField(controller: _interval, keyboardType: TextInputType.number,
+            decoration: _inputDecoration('تذكير دوري بالدقائق، صفر لإيقافه', Icons.notifications_active_outlined), onSubmitted: (_) => _saveSettings()),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<int>(value: _sound, decoration: _inputDecoration('نغمة التذكير', Icons.graphic_eq_rounded),
+            items: const [DropdownMenuItem(value: 0, child: Text('صفير قصير')), DropdownMenuItem(value: 1, child: Text('جرس')), DropdownMenuItem(value: 2, child: Text('نغمة رقمية'))],
+            onChanged: (value) { if (value != null) { updateSheet(() => _sound = value); unawaited(_saveSettings()); } }),
+          const SizedBox(height: 14),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () async { await _saveSettings(); if (sheetContext.mounted) Navigator.of(sheetContext).pop(); },
+            icon: const Icon(Icons.check_rounded), label: const Text('حفظ الإعدادات'))),
+          const SizedBox(height: 8),
+          const Text('قد تؤثر إعدادات البطارية والإشعارات في استمرار الصوت بالخلفية. وضع التركيز لا يمنع المكالمات أو أزرار النظام.', style: TextStyle(color: muted, fontSize: 12, height: 1.6)),
+        ],
+      )),
     );
   }
 
@@ -481,10 +434,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _flowPanel() {
     final s=resolveFlow(_flowTasks,_flowNow.hour*60+_flowNow.minute);
     Widget slot(String label,FlowTask? task,{bool active=false})=>Container(constraints:const BoxConstraints(minHeight:92),padding:const EdgeInsets.symmetric(horizontal:7,vertical:10),
-      decoration:BoxDecoration(color:active?const Color(0xFF172B33):Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:active?mint:const Color(0xFFE6EBE5),width:active?1.5:1)),
-      child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(label,textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:active?mint:muted,fontWeight:FontWeight.w700)),const SizedBox(height:5),
-        Text(task?.title??'—',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(fontSize:active?12:11,color:active?Colors.white:ink,fontWeight:FontWeight.w700,height:1.25)),
-        if(task!=null)...[const SizedBox(height:4),Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',style:TextStyle(fontSize:9,color:active?const Color(0xFFD1DDD5):muted))]]));
+      decoration:BoxDecoration(color:active?const Color(0xFFEAF4DC):Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:active?const Color(0xFF78A45C):const Color(0xFFE6EBE5),width:active?1.5:1)),
+      child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(label,textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:active?const Color(0xFF557D3A):muted,fontWeight:FontWeight.w700)),const SizedBox(height:5),
+        Text(task?.title??'—',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(fontSize:active?12:11,color:ink,fontWeight:FontWeight.w700,height:1.25)),
+        if(task!=null)...[const SizedBox(height:4),Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',style:TextStyle(fontSize:9,color:active?const Color(0xFF65745F):muted))]]));
     return Container(padding:const EdgeInsets.fromLTRB(13,13,13,14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(23)),child:Column(children:[
       Row(children:[const Expanded(child:Text('فلو | خطة اليوم',style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800))),TextButton.icon(onPressed:_openFlowEditor,icon:const Icon(Icons.edit_calendar_rounded,size:17),label:const Text('إدارة'))]),
       Row(children:[Expanded(child:slot('السابقة',s.previous)),const SizedBox(width:5),Expanded(child:slot('الحالية',s.current,active:true)),const SizedBox(width:5),Expanded(child:slot('التالية',s.next))]),
@@ -557,20 +510,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
 
   Widget _timerPanel(double screenHeight) {
-    final h=(screenHeight*(_fullScreen ? .62 : .53)).clamp(230.0,_fullScreen?560.0:470.0).toDouble();
-    return Container(padding:const EdgeInsets.fromLTRB(16,14,16,18),decoration:BoxDecoration(
-      borderRadius:BorderRadius.circular(30),gradient:const LinearGradient(colors:[Color(0xFF10212B),Color(0xFF1D363B),Color(0xFF17302F)],begin:Alignment.topRight,end:Alignment.bottomLeft),
-      boxShadow:const [BoxShadow(color:Color(0x1C14202B),blurRadius:24,offset:Offset(0,10))]),
-      child:Column(children:[
-        Row(children:[const Expanded(child:Text('مساحة تركيزك',style:TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w700))),
-          Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:const Color(0x22FFFFFF),borderRadius:BorderRadius.circular(30)),
-            child:Row(mainAxisSize:MainAxisSize.min,children:[Container(width:7,height:7,decoration:const BoxDecoration(color:mint,shape:BoxShape.circle)),const SizedBox(width:6),Text(_statusLabel,style:const TextStyle(color:Color(0xFFE4EBDD),fontSize:10))])),
-          IconButton(tooltip:_fullScreen?'عودة':'تكبير الشكل',onPressed:()=>setState(()=>_fullScreen=!_fullScreen),icon:Icon(_fullScreen?Icons.close_fullscreen_rounded:Icons.open_in_full_rounded,color:Colors.white,size:21),visualDensity:VisualDensity.compact)]),
-        const SizedBox(height:6),SmoothTimerFace(leftMilliseconds:_left,totalMilliseconds:_total,running:_state==1,visual:_visual,shapeHeight:h),
-        const SizedBox(height:4),Text(_activeTask.isEmpty?'ابدأ من الشيء الأهم':_activeTask,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w700)),
-        const SizedBox(height:4),Text(_state==1?'ثانية بعد ثانية، بخطوات ثابتة':'دقيقة واحدة تكفي لتبدأ',style:const TextStyle(color:Color(0xFFB9C5C2),fontSize:12)),
+    final h = (screenHeight * .37).clamp(245.0, 330.0).toDouble();
+    return Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26),
+      border: Border.all(color: const Color(0xFFE3EADF)), boxShadow: const [BoxShadow(color: Color(0x1014202B), blurRadius: 20, offset: Offset(0, 7))]),
+      child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16, 11, 10, 0), child: Row(children: [
+          const Expanded(child: Text('مساحة تركيزك', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: const Color(0xFFEAF4DC), borderRadius: BorderRadius.circular(30)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF6D9C4D), shape: BoxShape.circle)),
+              const SizedBox(width: 6), Text(_statusLabel, style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))])),
+          IconButton(tooltip: _fullScreen ? 'عودة' : 'عرض كامل', onPressed: () => setState(() => _fullScreen = !_fullScreen),
+            icon: Icon(_fullScreen ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
+        ])),
+        SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: h),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 1, 16, 14), child: Column(children: [
+          Text(_activeTask.isEmpty ? 'ابدأ من الشيء الأهم' : _activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 3), Text(_state == 1 ? 'ثانية بعد ثانية، بخطوات ثابتة' : 'دقيقة واحدة تكفي لتبدأ', style: const TextStyle(color: muted, fontSize: 11)),
+        ])),
       ]));
   }
+
+  Widget _expandedTimer() => ColoredBox(color: const Color(0xFFF5F8F1), child: Column(children: [
+    Padding(padding: const EdgeInsets.fromLTRB(14, 7, 10, 0), child: Row(children: [
+      const Expanded(child: Text('مساحة تركيزك', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
+      Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: const Color(0xFFEAF4DC), borderRadius: BorderRadius.circular(30)),
+        child: Text(_statusLabel, style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))),
+      IconButton(tooltip: 'عودة', onPressed: () => setState(() => _fullScreen = false), icon: const Icon(Icons.close_fullscreen_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
+    ])),
+    if (_activeTask.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 1, 14, 0), child: Text(_activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700))),
+    Expanded(child: SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: 0, expanded: true)),
+  ]));
 
   Widget _controls() {
     if (_state == 0 || _state == 3) {
@@ -625,11 +596,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(canPop:!_focus||_state!=1,onPopInvokedWithResult:(didPop,result){if(!didPop)unawaited(_confirmAndLeave());},child:Scaffold(
-    body:SafeArea(bottom:false,child:Column(children:[Padding(padding:const EdgeInsets.fromLTRB(18,4,18,8),child:_header()),Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,0,18,18),children:[
-      if(!_fullScreen)...[const Text('خُذ وقتك، وابدأ بهدوء',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),const SizedBox(height:4),const Text('مساحة بسيطة لعملٍ واحد في كل مرة',style:TextStyle(fontSize:13,color:muted)),const SizedBox(height:13)],
-      _timerPanel(MediaQuery.sizeOf(context).height),if(!_fullScreen)...[const SizedBox(height:14),_flowPanel(),const SizedBox(height:12),Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17)),child:const Text('الأزرار في مساحة آمنة فوق شريط النظام',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:12)))]
-    ]))])),bottomNavigationBar:SafeArea(top:false,minimum:const EdgeInsets.only(bottom:4),child:Container(padding:const EdgeInsets.fromLTRB(18,8,18,10),color:canvasColor,child:_controls()))));
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_focus || _state != 1,
+    onPopInvokedWithResult: (didPop, result) { if (!didPop) unawaited(_confirmAndLeave()); },
+    child: Scaffold(
+      body: SafeArea(bottom: false, child: Column(children: [
+        if (!_fullScreen) Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 8), child: _header()),
+        Expanded(child: _fullScreen ? _expandedTimer() : ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), children: [
+          const Text('خُذ وقتك، وابدأ بهدوء', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
+          const SizedBox(height: 4), const Text('مساحة بسيطة لعملٍ واحد في كل مرة', style: TextStyle(fontSize: 13, color: muted)),
+          const SizedBox(height: 13), _timerPanel(MediaQuery.sizeOf(context).height),
+          const SizedBox(height: 14), _flowPanel(), const SizedBox(height: 12),
+          Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17)),
+            child: const Text('الأزرار في مساحة آمنة فوق شريط النظام', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12))),
+        ])),
+      ])),
+      bottomNavigationBar: SafeArea(top: false, minimum: const EdgeInsets.only(bottom: 4),
+        child: Container(padding: const EdgeInsets.fromLTRB(18, 8, 18, 10), color: const Color(0xFFF3F5F2), child: _controls())),
+    ),
+  );
 
   @override
   void dispose() {
@@ -644,29 +629,76 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 }
 
 class SmoothTimerFace extends StatefulWidget {
-  const SmoothTimerFace({super.key,required this.leftMilliseconds,required this.totalMilliseconds,required this.running,required this.visual,required this.shapeHeight});
-  final int leftMilliseconds,totalMilliseconds;final bool running;final int visual;final double shapeHeight;
-  @override State<SmoothTimerFace> createState()=>_SmoothTimerFaceState();
+  const SmoothTimerFace({super.key, required this.leftMilliseconds, required this.totalMilliseconds, required this.running, required this.visual, required this.shapeHeight, this.expanded = false});
+  final int leftMilliseconds, totalMilliseconds; final bool running; final int visual; final double shapeHeight; final bool expanded;
+  @override State<SmoothTimerFace> createState() => _SmoothTimerFaceState();
 }
 class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProviderStateMixin {
-  late final AnimationController _frame;final Stopwatch _elapsed=Stopwatch();late int _anchor;
-  @override void initState(){super.initState();_anchor=math.max(0,widget.leftMilliseconds).toInt();_frame=AnimationController(vsync:this,duration:const Duration(seconds:1));if(widget.running){_elapsed.start();_frame.repeat();}}
-  @override void didUpdateWidget(covariant SmoothTimerFace old){super.didUpdateWidget(old);if(widget.leftMilliseconds!=old.leftMilliseconds||widget.running!=old.running){_anchor=math.max(0,widget.leftMilliseconds).toInt();_elapsed..stop()..reset();if(widget.running){_elapsed.start();_frame.repeat();}else{_frame..stop()..value=0;}}}
-  int get _remaining=>widget.running?remainingAt(_anchor,_elapsed.elapsedMilliseconds):math.max(0,_anchor).toInt();
-  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:_frame,builder:(context,child){final left=_remaining;final p=progressOf(widget.totalMilliseconds,left);final time=clock(left);return Column(children:[
-    const Text('الوقت المتبقي',style:TextStyle(color:Color(0xFFB8C5C2),fontSize:11)),const SizedBox(height:3),
-    AnimatedSwitcher(duration:const Duration(milliseconds:180),child:Text(time,key:ValueKey<String>(time),textDirection:TextDirection.ltr,style:TextStyle(color:Colors.white,fontSize:MediaQuery.sizeOf(context).width<360?34:40,fontWeight:FontWeight.w700,fontFeatures:const[FontFeature.tabularFigures()],letterSpacing:1.2))),
-    const SizedBox(height:7),SizedBox(height:widget.shapeHeight,width:double.infinity,child:CustomPaint(painter:TimerShapePainter(progress:p,style:widget.visual)))]);});
-  @override void dispose(){_elapsed.stop();_frame.dispose();super.dispose();}
+  late final AnimationController _frame; final Stopwatch _elapsed = Stopwatch(); late int _anchor;
+  @override void initState() { super.initState(); _anchor = math.max(0, widget.leftMilliseconds).toInt(); _frame = AnimationController(vsync: this, duration: const Duration(seconds: 1)); if (widget.running) { _elapsed.start(); _frame.repeat(); } }
+  @override void didUpdateWidget(covariant SmoothTimerFace old) {
+    super.didUpdateWidget(old);
+    if (widget.leftMilliseconds != old.leftMilliseconds || widget.running != old.running) {
+      _anchor = math.max(0, widget.leftMilliseconds).toInt(); _elapsed..stop()..reset();
+      if (widget.running) { _elapsed.start(); _frame.repeat(); } else { _frame..stop()..value = 0; }
+    }
+  }
+  int get _remaining => widget.running ? remainingAt(_anchor, _elapsed.elapsedMilliseconds) : math.max(0, _anchor).toInt();
+  @override Widget build(BuildContext context) => AnimatedBuilder(animation: _frame, builder: (context, child) {
+    final left = _remaining, p = progressOf(widget.totalMilliseconds, left), time = clock(left);
+    final size = MediaQuery.sizeOf(context).width < 360 ? 34.0 : 42.0;
+    final art = CustomPaint(painter: TimerShapePainter(progress: p, style: widget.visual), child: const SizedBox.expand());
+    return Column(mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min, children: [
+      const SizedBox(height: 4), const Text('الوقت المتبقي', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 1), AnimatedSwitcher(duration: const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
+        style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1))),
+      const SizedBox(height: 5),
+      if (widget.expanded) Expanded(child: SizedBox.expand(child: art))
+      else SizedBox(height: widget.shapeHeight, width: double.infinity, child: art),
+    ]);
+  });
+  @override void dispose() { _elapsed.stop(); _frame.dispose(); super.dispose(); }
 }
+
 class TimerShapePainter extends CustomPainter {
-  const TimerShapePainter({required this.progress,required this.style});final double progress;final int style;
-  @override void paint(Canvas canvas,Size size){final c=Offset(size.width/2,size.height/2);final r=math.min(size.width*.46,size.height*.46).toDouble();final p=progress.clamp(0.0,1.0).toDouble();final line=Paint()..color=const Color(0xA8DDE8DF)..style=PaintingStyle.stroke..strokeWidth=2.2..isAntiAlias=true;
-    switch(style.clamp(0,3)){
-      case 0: final rr=r*(.16+.84*p);final paint=Paint()..isAntiAlias=true..shader=const RadialGradient(colors:[Color(0xFFE4FFB2),Color(0xFFB7F36B),Color(0xFF75B86E)],stops:[0,.68,1]).createShader(Rect.fromCircle(center:c,radius:rr));canvas.drawCircle(c,rr,paint);break;
-      case 1: final body=RRect.fromRectAndRadius(Rect.fromCenter(center:c,width:r*.78,height:r*1.55),Radius.circular(r*.12));canvas.drawRRect(body,Paint()..color=const Color(0x18FFFFFF));final remaining=1-p,hh=body.height*remaining,top=body.bottom-hh;canvas.save();canvas.clipRRect(body);if(hh>0){final wax=Rect.fromLTRB(body.left,top,body.right,body.bottom);canvas.drawRect(wax,Paint()..shader=const LinearGradient(colors:[Color(0xFFD8FF9E),Color(0xFF9FE36B),Color(0xFF6FB976)]).createShader(wax));}canvas.restore();canvas.drawRRect(body,line);if(remaining>.015){final fy=top-r*.11;final flame=Path()..moveTo(c.dx,fy-r*.19)..cubicTo(c.dx+r*.17,fy-r*.02,c.dx+r*.1,fy+r*.12,c.dx,fy+r*.13)..cubicTo(c.dx-r*.12,fy+r*.10,c.dx-r*.17,fy-r*.02,c.dx,fy-r*.19)..close();canvas.drawPath(flame,Paint()..color=const Color(0xFFFFC66D));}break;
-      case 2: final rr=r*.88,rect=Rect.fromCircle(center:c,radius:rr);canvas.drawCircle(c,rr,Paint()..color=const Color(0x18FFFFFF));canvas.save();canvas.clipPath(Path()..addOval(rect));final h=rect.height*p;if(h>0){final liquid=Rect.fromLTWH(rect.left,rect.bottom-h,rect.width,h);canvas.drawRect(liquid,Paint()..shader=const LinearGradient(colors:[Color(0xFFD9FFA1),Color(0xFF8CDB80)]).createShader(liquid));}canvas.restore();canvas.drawCircle(c,rr,line);break;
-      case 3: final w=r*.72,h=r*1.62,t=c.dy-h/2,b=c.dy+h/2,l=c.dx-w/2,rt=c.dx+w/2;final hour=Path()..moveTo(l,t)..lineTo(rt,t)..cubicTo(rt,t+h*.24,c.dx+w*.12,c.dy-h*.10,c.dx,c.dy)..cubicTo(c.dx-w*.12,c.dy+h*.10,l,b-h*.24,l,b)..lineTo(rt,b)..cubicTo(rt,b-h*.24,c.dx+w*.12,c.dy+h*.10,c.dx,c.dy)..cubicTo(c.dx-w*.12,c.dy-h*.10,l,t+h*.24,l,t)..close();canvas.save();canvas.clipPath(hour);final depth=h*.5*(1-p);if(depth>0){final half=w*.5*(1-p),y=t+depth;final sand=Path()..moveTo(l,t)..lineTo(rt,t)..lineTo(c.dx+half,y)..lineTo(c.dx-half,y)..close();canvas.drawPath(sand,Paint()..color=mint.withOpacity(.86));}if(p>0){final half=w*.5*p,y=b-h*.5*p;final sand=Path()..moveTo(l,b)..lineTo(rt,b)..lineTo(c.dx+half,y)..lineTo(c.dx-half,y)..close();canvas.drawPath(sand,Paint()..color=const Color(0xFFFFC66D));if(p<.985)canvas.drawRect(Rect.fromCenter(center:c,width:2.2,height:r*.17),Paint()..color=const Color(0xFFFFE39C));}canvas.restore();canvas.drawPath(hour,line);break;
+  const TimerShapePainter({required this.progress, required this.style});
+  final double progress; final int style;
+  static const green = Color(0xFF6FAE55), lime = Color(0xFFB6DE73), gold = Color(0xFFF4BE65), sky = Color(0xFFDCECF3);
+  @override void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final p = progress.clamp(0.0, 1.0).toDouble(), w = size.width, h = size.height, c = Offset(w/2,h/2), full = Offset.zero & size;
+    final bg = Paint()..shader = const LinearGradient(begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[Color(0xFFF9FBF6),Color(0xFFEDF3E8)]).createShader(full);
+    final edge = Paint()..color=const Color(0x55748A68)..style=PaintingStyle.stroke..strokeWidth=1.5..isAntiAlias=true;
+    canvas.drawRect(full,bg);
+    switch(style) {
+      case 0: final r=math.max(w,h)*(.025+.77*p), rect=Rect.fromCircle(center:c,radius:r); final paint=Paint()..shader=const RadialGradient(colors:[lime,green]).createShader(rect); canvas.drawCircle(c,r,paint); break;
+      case 1:
+        final body=RRect.fromRectAndRadius(Rect.fromLTWH(w*.31,h*.08,w*.38,h*.82),Radius.circular(w*.08)); canvas.drawRRect(body,Paint()..color=const Color(0x33567549));
+        final rem=1-p; if(rem>.005){final top=body.bottom-body.height*rem, wax=Rect.fromLTRB(body.left+2,top,body.right-2,body.bottom-2); canvas.save();canvas.clipRRect(body);canvas.drawRect(wax,Paint()..shader=const LinearGradient(colors:[gold,lime,green],begin:Alignment.topCenter,end:Alignment.bottomCenter).createShader(wax));canvas.restore();
+          final fy=math.max(h*.04,top-h*.06);final flame=Path()..moveTo(c.dx,fy-h*.09)..quadraticBezierTo(c.dx+w*.055,fy-h*.01,c.dx,fy+h*.05)..quadraticBezierTo(c.dx-w*.055,fy-h*.01,c.dx,fy-h*.09)..close();canvas.drawPath(flame,Paint()..color=gold);}
+        canvas.drawRRect(body,edge);break;
+      case 2: final height=h*p;if(height>0){final rect=Rect.fromLTWH(0,h-height,w,height);canvas.drawRect(rect,Paint()..shader=const LinearGradient(colors:[lime,green],begin:Alignment.topCenter,end:Alignment.bottomCenter).createShader(full));}break;
+      case 3:
+        final frame=Path()..moveTo(w*.16,h*.08)..lineTo(w*.84,h*.08)..cubicTo(w*.83,h*.30,w*.61,h*.39,c.dx,h*.5)..cubicTo(w*.39,h*.61,w*.17,h*.70,w*.16,h*.92)..lineTo(w*.84,h*.92)..cubicTo(w*.83,h*.70,w*.61,h*.61,c.dx,h*.5)..cubicTo(w*.39,h*.39,w*.17,h*.30,w*.16,h*.08)..close();canvas.drawPath(frame,Paint()..color=const Color(0x227A955E));canvas.save();canvas.clipPath(frame);
+        final top=h*.42*(1-p);if(top>0){final y=h*.08+top,path=Path()..moveTo(w*.16,h*.08)..lineTo(w*.84,h*.08)..lineTo(c.dx+w*.34*(1-p),y)..lineTo(c.dx-w*.34*(1-p),y)..close();canvas.drawPath(path,Paint()..color=gold);}
+        final bottom=h*.4*p;if(bottom>0){final y=h*.92-bottom,path=Path()..moveTo(w*.16,h*.92)..lineTo(w*.84,h*.92)..lineTo(c.dx+w*.34*p,y)..lineTo(c.dx-w*.34*p,y)..close();canvas.drawPath(path,Paint()..color=green);}canvas.restore();canvas.drawPath(frame,edge);break;
+      case 4:
+        final horizon=h*.7;canvas.drawRect(Rect.fromLTWH(0,horizon,w,h-horizon),Paint()..color=const Color(0xFFE7EFD9));canvas.drawLine(Offset(0,horizon),Offset(w,horizon),edge);final r=math.min(w*.27,h*.56)*(.12+.88*p);canvas.drawCircle(Offset(c.dx,horizon),r,Paint()..color=gold);canvas.drawRect(Rect.fromLTWH(0,horizon,w,h-horizon),Paint()..color=const Color(0xFFE7EFD9));break;
+      case 5:
+        const cols=10,rows=7;final gap=math.max(2.0,math.min(w,h)*.012),cw=(w-gap*(cols-1))/cols,ch=(h-gap*(rows-1))/rows,count=(p*cols*rows).round();
+        for(var i=0;i<cols*rows;i++){final rect=Rect.fromLTWH((i%cols)*(cw+gap),(i~/cols)*(ch+gap),cw,ch);canvas.drawRRect(RRect.fromRectAndRadius(rect,Radius.circular(gap+1)),Paint()..color=i<count?(i~/cols).isEven?green:lime:const Color(0x1C71805E));}break;
+      case 6:
+        canvas.drawLine(Offset(w*.08,h*.9),Offset(w*.92,h*.9),edge);final top=h*(.88-.72*p),stem=Path()..moveTo(c.dx,h*.9)..cubicTo(c.dx-w*.05,h*.62,c.dx+w*.05,h*.36,c.dx,top);canvas.drawPath(stem,Paint()..color=green..style=PaintingStyle.stroke..strokeWidth=math.max(3.0,w*.012)..strokeCap=StrokeCap.round);
+        for(var i=0;i<6;i++){if(p<(i+1)/7)continue;final y=h*(.78-i*.105),side=i.isEven?-1.0:1.0;canvas.save();canvas.translate(c.dx+side*w*.12,y);canvas.rotate(side*-.4);canvas.drawOval(Rect.fromCenter(center:Offset.zero,width:w*.25,height:h*.105),Paint()..color=i.isEven?green:lime);canvas.restore();}if(p>.04)canvas.drawCircle(Offset(c.dx,top),math.min(w,h)*.035,Paint()..color=gold);break;
+      case 7:
+        final r=math.max(w,h)*.43,moon=Rect.fromCircle(center:c,radius:r);canvas.drawCircle(c,r,Paint()..color=const Color(0x223E5460));canvas.save();canvas.clipPath(Path()..addOval(moon));canvas.drawRect(Rect.fromLTWH(moon.left,moon.top,moon.width*p,moon.height),Paint()..color=const Color(0xFFFFD984));canvas.restore();canvas.drawCircle(c,r,edge);break;
+      case 8:
+        canvas.drawRect(full,Paint()..color=sky);final peak=Path()..moveTo(0,h*.68)..lineTo(w*.22,h*.28)..lineTo(w*.39,h*.56)..lineTo(w*.61,h*.12)..lineTo(w*.82,h*.52)..lineTo(w,h*.31)..lineTo(w,h)..lineTo(0,h)..close();canvas.drawPath(peak,Paint()..color=const Color(0x556F8D75));canvas.save();canvas.clipRect(Rect.fromLTRB(0,h*(1-p),w,h));canvas.drawPath(peak,Paint()..color=green);canvas.restore();break;
+      case 9:
+        canvas.drawRect(full,Paint()..color=const Color(0xFFE5EDF0));const cols=4,rows=2;final gap=math.max(4.0,math.min(w,h)*.025),px=w*.09,py=h*.1,cw=(w-2*px-gap*(cols-1))/cols,ch=(h-2*py-gap)/rows,count=(p*cols*rows).round();
+        for(var i=0;i<cols*rows;i++){final rect=Rect.fromLTWH(px+(i%cols)*(cw+gap),py+(i~/cols)*(ch+gap),cw,ch);canvas.drawRRect(RRect.fromRectAndRadius(rect,const Radius.circular(5)),Paint()..color=i<count?gold:const Color(0xFFD2DDE0));}canvas.drawRRect(RRect.fromRectAndRadius(full,const Radius.circular(16)),edge);break;
+      case 10: canvas.drawRect(full,Paint()..color=const Color(0xFFF5F8F1));break;
+      default: canvas.drawRect(full,Paint()..color=const Color(0xFFE9F1E1));
     }
   }
   @override bool shouldRepaint(covariant TimerShapePainter old)=>old.progress!=progress||old.style!=style;
