@@ -265,7 +265,14 @@ expect(tester.renderObject<RenderParagraph>(statusText).didExceedMaxLines, isFal
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: 'add a Flow task at 200% text scale');
   expect(find.text('اختبار عملي'), findsNWidgets(2));
-expect(find.text('اختبار عملي').hitTestable(), findsNWidgets(2), reason: 'both the editor and home plan panel should expose the newly added task');
+expect(find.text('اختبار عملي').hitTestable(), findsOneWidget, reason: 'the editor task is tappable while the modal sheet is open; the home panel is correctly behind the modal barrier');
+await tester.ensureVisible(find.text('تم').last);
+await tester.tap(find.text('تم').last);
+await tester.pumpAndSettle();
+expect(find.text('اختبار عملي'), findsOneWidget, reason: 'the saved task should appear on the home plan after closing the editor');
+await tester.ensureVisible(find.text('اختبار عملي'));
+await tester.pumpAndSettle();
+expect(find.text('اختبار عملي').hitTestable(), findsOneWidget, reason: 'the saved home-plan task should be visible and hit-testable after the modal closes');
   await tester.pumpWidget(const SizedBox.shrink());
   tester.view.resetPhysicalSize();
   tester.view.resetDevicePixelRatio();
