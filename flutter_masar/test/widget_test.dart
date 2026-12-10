@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -277,6 +278,19 @@ expect(find.text('اختبار عملي').hitTestable(), findsOneWidget, reason:
   tester.view.resetPhysicalSize();
   tester.view.resetDevicePixelRatio();
   tester.view.resetViewPadding();
+});
+
+test('Android timer service uses its declared special-use type', () async {
+final manifest = await File('android/app/src/main/AndroidManifest.xml').readAsString();
+expect(manifest, contains('android.permission.FOREGROUND_SERVICE_SPECIAL_USE'));
+expect(manifest, contains('android:foregroundServiceType="specialUse"'));
+expect(manifest, contains('android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE'));
+expect(manifest, contains('User-started focus timer'));
+expect(manifest, isNot(contains('FOREGROUND_SERVICE_MEDIA_PLAYBACK')));
+final service = await File('android/app/src/main/java/org/masar/focus/SessionService.java').readAsString();
+expect(service, contains('Build.VERSION.SDK_INT>=34'));
+expect(service, contains('ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE'));
+expect(service, isNot(contains('FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK')));
 });
 
 }

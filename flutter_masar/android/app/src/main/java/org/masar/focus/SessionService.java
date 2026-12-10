@@ -10,7 +10,7 @@ public class SessionService extends Service {
       NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);nm.createNotificationChannel(new NotificationChannel("masar_session","جلسة التركيز",NotificationManager.IMPORTANCE_LOW));
       Intent open=new Intent(this,MainActivity.class);PendingIntent pi=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
       Notification n=new Notification.Builder(this,"masar_session").setContentTitle("Masar").setContentText("جلسة تركيز جارية. يمكنك إيقافها من التطبيق.").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentIntent(pi).setOngoing(true).build();
-      if(Build.VERSION.SDK_INT>=29)startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);else startForeground(1,n);
+      if(Build.VERSION.SDK_INT>=34)startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(1,n);
     }
     private void abandonFocus(){boolean shouldAbandon=focusRequested&&audio!=null&&request!=null;focusRequested=false;focused=false;if(shouldAbandon)audio.abandonAudioFocusRequest(request);}
     private boolean gain(){if(focused)return true;if(audio==null)return false;if(focusRequested)abandonFocus();if(request==null)request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).setOnAudioFocusChangeListener(focusListener).build();focused=audio.requestAudioFocus(request)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;focusRequested=focused;return focused;}
