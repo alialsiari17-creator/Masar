@@ -523,7 +523,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           IconButton(tooltip: _fullScreen ? 'عودة' : 'عرض كامل', onPressed: () => setState(() => _fullScreen = !_fullScreen),
             icon: Icon(_fullScreen ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
         ])),
-        SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: h),
+        SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: _visual == 10 ? 0 : h),
         Padding(padding: const EdgeInsets.fromLTRB(16, 1, 16, 14), child: Column(children: [
           Text(_activeTask.isEmpty ? 'ابدأ من الشيء الأهم' : _activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w800)),
