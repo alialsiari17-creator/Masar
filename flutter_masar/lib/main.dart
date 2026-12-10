@@ -434,6 +434,33 @@ builder: (_) => const _FlowImportDialog(),
 );
 if (text != null && mounted) await _importFlowText(text);
 }
+
+  Future<void> _exportFlowFile() async {
+    try {
+      final json = jsonEncode(_flowTasks.map((task) => task.toJson()).toList());
+      final saved = await _bridge.invokeMethod<bool>('flowExportFile', {'json': json});
+      if (!mounted) return;
+      if (saved != true) { _showMessage('أُلغي حفظ نسخة فلو'); return; }
+      await Navigator.of(context).maybePop();
+      if (mounted) _showMessage('حُفظت نسخة فلو كملف JSON');
+    } on PlatformException catch (error) {
+      if (mounted) _showMessage('تعذر حفظ نسخة فلو: ${error.message ?? 'خطأ غير معروف'}');
+    } on MissingPluginException {
+      if (mounted) _showMessage('حدّث التطبيق لحفظ نسخة فلو كملف');
+    }
+  }
+
+  Future<void> _importFlowFile() async {
+    try {
+      final json = await _bridge.invokeMethod<String>('flowImportFile');
+      if (json != null && mounted) await _importFlowText(json);
+    } on PlatformException catch (error) {
+      if (mounted) _showMessage('تعذر فتح ملف فلو: ${error.message ?? 'خطأ غير معروف'}');
+    } on MissingPluginException {
+      if (mounted) _showMessage('حدّث التطبيق لاستيراد ملف فلو');
+    }
+  }
+
 Future<void> _openReschedule() async {
     final original = [..._flowTasks]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
     if (original.isEmpty) { _showMessage('أضف مهامًا إلى فلو أولًا'); return; }
@@ -548,6 +575,8 @@ Future<void> _openReschedule() async {
               OutlinedButton.icon(onPressed:()=>_applyWeeklyTemplate(_templateWeekday),icon:Icon(Icons.event_repeat_rounded),label:Text('تطبيق القالب')),
               OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:jsonEncode(_flowTasks.map((t)=>t.toJson()).toList())));if(mounted)_showMessage('نُسخت خطة فلو كـ JSON');},icon:Icon(Icons.copy_rounded),label:Text('تصدير')),
               OutlinedButton.icon(onPressed:_openFlowImport,icon:Icon(Icons.file_download_outlined),label:Text('استيراد')),
+              OutlinedButton.icon(onPressed:_exportFlowFile,icon:Icon(Icons.save_alt_rounded),label:Text('حفظ كملف')),
+              OutlinedButton.icon(onPressed:_importFlowFile,icon:Icon(Icons.folder_open_rounded),label:Text('استيراد ملف')),
             ]),
             TextButton(onPressed:()=>Navigator.of(sc).pop(),child:Text('تم')),
           ]))))));

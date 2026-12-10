@@ -23,9 +23,13 @@ void main() {
   const channel = MethodChannel('org.masar.focus/session');
   var fakeState = <String, dynamic>{};
   var fakeFlowData = '[]';
+  String? fakeFlowFileImport;
+  final exportedFlowFiles = <String>[];
   final savedFlowData = <String>[];
   setUp(() {
     fakeFlowData = '[]';
+    fakeFlowFileImport = null;
+    exportedFlowFiles.clear();
     savedFlowData.clear();
     fakeState = {'state': 0, 'left': 0, 'total': 0, 'task': '', 'visual': 0,
       'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
@@ -34,6 +38,8 @@ void main() {
         if (call.method == 'state') return Map<String, dynamic>.from(fakeState);
         if (call.method == 'flowList') return fakeFlowData;
         if (call.method == 'flowSave') { savedFlowData.add((call.arguments as Map)['json'] as String); return true; }
+        if (call.method == 'flowExportFile') { exportedFlowFiles.add((call.arguments as Map)['json'] as String); return true; }
+        if (call.method == 'flowImportFile') return fakeFlowFileImport;
         return null;
       });
   });
@@ -424,6 +430,78 @@ expect(find.text('اختبار عملي').hitTestable(), findsOneWidget, reason:
   tester.view.resetPhysicalSize();
   tester.view.resetDevicePixelRatio();
   tester.view.resetViewPadding();
+});
+
+testWidgets('Flow file export hands a JSON backup to the Android document picker', (tester) async {
+addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+tester.view.devicePixelRatio = 1;
+tester.view.physicalSize = const Size(360, 800);
+tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+const task = FlowTask(title: 'نسخة قابلة للاستعادة', startMinute: 540, endMinute: 600,
+subtasks: ['حفظ الخطوات'], completedSubtasks: [true], resumeNote: 'ابدأ من هنا');
+final originalJson = jsonEncode([task.toJson()]);
+fakeFlowData = originalJson;
+await tester.pumpWidget(const MasarApp());
+await tester.pump(const Duration(milliseconds: 80));
+await tester.scrollUntilVisible(find.text('فلو | خطة اليوم'), 120, scrollable: find.byType(Scrollable).first);
+await tester.ensureVisible(find.text('إدارة'));
+await tester.tap(find.text('إدارة'));
+await tester.pumpAndSettle();
+await tester.ensureVisible(find.text('حفظ كملف'));
+await tester.tap(find.text('حفظ كملف'));
+await tester.pumpAndSettle();
+expect(exportedFlowFiles, [originalJson]);
+expect(find.text('حُفظت نسخة فلو كملف JSON'), findsOneWidget);
+expect(tester.takeException(), isNull);
+await tester.pumpWidget(const SizedBox.shrink());
+tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); tester.view.resetViewPadding();
+});
+
+testWidgets('Flow file import previews before replacement and allows undo', (tester) async {
+addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+tester.view.devicePixelRatio = 1;
+tester.view.physicalSize = const Size(360, 800);
+tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+const original = FlowTask(title: 'الخطة الحالية', startMinute: 540, endMinute: 600,
+subtasks: ['تمت'], completedSubtasks: [true], resumeNote: 'ملاحظة أصلية');
+const imported = FlowTask(title: 'الخطة من الملف', startMinute: 620, endMinute: 680);
+final originalJson = jsonEncode([original.toJson()]);
+fakeFlowData = originalJson;
+fakeFlowFileImport = jsonEncode([imported.toJson()]);
+await tester.pumpWidget(const MasarApp());
+await tester.pump(const Duration(milliseconds: 80));
+await tester.scrollUntilVisible(find.text('فلو | خطة اليوم'), 120, scrollable: find.byType(Scrollable).first);
+await tester.ensureVisible(find.text('إدارة'));
+await tester.tap(find.text('إدارة'));
+await tester.pumpAndSettle();
+await tester.ensureVisible(find.text('استيراد ملف'));
+await tester.tap(find.text('استيراد ملف'));
+await tester.pumpAndSettle();
+expect(find.text('مراجعة استيراد فلو'), findsOneWidget);
+expect(savedFlowData, isEmpty, reason: 'choosing a file must not replace Flow before confirmation');
+await tester.tap(find.text('استبدال الخطة'));
+await tester.pumpAndSettle();
+expect((jsonDecode(savedFlowData.last) as List).single['title'], 'الخطة من الملف');
+expect(find.text('تراجع'), findsOneWidget);
+await tester.tap(find.text('تراجع'));
+await tester.pumpAndSettle();
+final restored = (jsonDecode(savedFlowData.last) as List).single as Map;
+expect(restored['title'], 'الخطة الحالية');
+expect((restored['subtasks'] as List).single['done'], isTrue);
+expect(restored['resumeNote'], 'ملاحظة أصلية');
+expect(tester.takeException(), isNull);
+await tester.pumpWidget(const SizedBox.shrink());
+tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); tester.view.resetViewPadding();
+});
+
+test('Flow backups use Android document pickers without broad storage permissions', () async {
+final activity = await File('android/app/src/main/java/org/masar/focus/MainActivity.java').readAsString();
+final manifest = await File('android/app/src/main/AndroidManifest.xml').readAsString();
+expect(activity, contains('Intent.ACTION_CREATE_DOCUMENT'));
+expect(activity, contains('Intent.ACTION_OPEN_DOCUMENT'));
+expect(activity, contains('FLOW_FILE_MAX_BYTES'));
+expect(manifest, isNot(contains('READ_EXTERNAL_STORAGE')));
+expect(manifest, isNot(contains('WRITE_EXTERNAL_STORAGE')));
 });
 
 test('Android timer service uses its declared special-use type', () async {
