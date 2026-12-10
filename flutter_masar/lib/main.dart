@@ -203,6 +203,56 @@ class MasarApp extends StatelessWidget {
   );
 }
 
+class _FlowDelayDialog extends StatefulWidget {
+  const _FlowDelayDialog({required this.tasks});
+  final List<FlowTask> tasks;
+
+  @override
+  State<_FlowDelayDialog> createState() => _FlowDelayDialogState();
+}
+
+class _FlowDelayDialogState extends State<_FlowDelayDialog> {
+  final TextEditingController _delayController = TextEditingController(text: '15');
+  int _fromIndex = 0;
+  String? _inputError;
+
+  @override
+  void dispose() {
+    _delayController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('اقتراح إعادة جدولة فلو'),
+    content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('اختر المهمة التي يبدأ عندها التأخير. ستبقى الخطة كما هي حتى تراجع التغيير وتطبقه.'),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<int>(key: const ValueKey<String>('flow-delay-task-picker'), value: _fromIndex, isExpanded: true,
+        decoration: const InputDecoration(labelText: 'ابدأ من هذه المهمة'),
+        items: List<DropdownMenuItem<int>>.generate(widget.tasks.length, (i) => DropdownMenuItem<int>(
+          value: i, child: Text(widget.tasks[i].title, maxLines: 1, overflow: TextOverflow.ellipsis))),
+        onChanged: (value) { if (value != null) setState(() => _fromIndex = value); }),
+      const SizedBox(height: 8),
+      TextField(key: const ValueKey<String>('flow-delay-minutes'), controller: _delayController,
+        keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: const InputDecoration(labelText: 'مدة التأخير بالدقائق', helperText: 'من 1 إلى 720 دقيقة')),
+      if (_inputError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_inputError!, style: const TextStyle(color: Colors.red))),
+    ]),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+      FilledButton(onPressed: () {
+        final minutes = int.tryParse(_delayController.text);
+        if (minutes == null || minutes < 1 || minutes > 720) {
+          setState(() => _inputError = 'أدخل مدة صحيحة من 1 إلى 720 دقيقة');
+          return;
+        }
+        Navigator.pop(context, (_fromIndex, minutes));
+      }, child: const Text('مراجعة الاقتراح')),
+    ],
+  );
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -343,37 +393,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _openReschedule() async {
     final original = [..._flowTasks]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
     if (original.isEmpty) { _showMessage('أضف مهامًا إلى فلو أولًا'); return; }
-    var fromIndex = 0;
-    String? inputError;
-    final delayController = TextEditingController(text: '15');
-    final choice = await showDialog<(int, int)>(context: context,
-      builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, refresh) => AlertDialog(
-        title: const Text('اقتراح إعادة جدولة فلو'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('اختر المهمة التي يبدأ عندها التأخير. ستبقى الخطة كما هي حتى تراجع التغيير وتطبقه.'),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<int>(key: const ValueKey<String>('flow-delay-task-picker'), value: fromIndex, isExpanded: true,
-            decoration: const InputDecoration(labelText: 'ابدأ من هذه المهمة'),
-            items: List<DropdownMenuItem<int>>.generate(original.length, (i) => DropdownMenuItem<int>(
-              value: i, child: Text(original[i].title, maxLines: 1, overflow: TextOverflow.ellipsis))),
-            onChanged: (value) { if (value != null) refresh(() => fromIndex = value); }),
-          const SizedBox(height: 8),
-          TextField(key: const ValueKey<String>('flow-delay-minutes'), controller: delayController,
-            keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'مدة التأخير بالدقائق', helperText: 'من 1 إلى 720 دقيقة')),
-          if (inputError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(inputError!, style: const TextStyle(color: Colors.red))),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
-          FilledButton(onPressed: () {
-            final minutes = int.tryParse(delayController.text);
-            if (minutes == null || minutes < 1 || minutes > 720) { refresh(() => inputError = 'أدخل مدة صحيحة من 1 إلى 720 دقيقة'); return; }
-            Navigator.pop(dialogContext, (fromIndex, minutes));
-          }, child: const Text('مراجعة الاقتراح')),
-        ],
-      )),
+    final choice = await showDialog<(int, int)>(
+      context: context,
+      builder: (dialogContext) => _FlowDelayDialog(tasks: original),
     );
-    delayController.dispose();
     if (choice == null || !mounted) return;
     late final List<FlowTask> proposed;
     try { proposed = proposeFlowReschedule(original, choice.$1, choice.$2); }

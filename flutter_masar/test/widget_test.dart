@@ -141,7 +141,7 @@ void main() {
     await tester.tap(find.text('مهمة ثانية').last); await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey<String>('flow-delay-minutes')), '15');
     await tester.tap(find.text('مراجعة الاقتراح')); await tester.pumpAndSettle();
-    expect(find.textContaining('بعد: 09:15–10:15'), findsOneWidget);
+    expect(find.textContaining('بعد: 09:15–10:15'), findsNothing, reason: 'the unselected first task must stay unchanged');
     expect(find.textContaining('بعد: 10:35–11:35'), findsOneWidget);
     expect(savedFlowData, isEmpty, reason: 'reviewing must not save the proposal');
     await tester.tap(find.byKey(const ValueKey<String>('flow-reschedule-confirm'))); await tester.pump(const Duration(milliseconds: 100));
