@@ -626,7 +626,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => PopScope(canPop:!_focus||_state!=1,onPopInvokedWithResult:(didPop,result){if(!didPop)unawaited(_confirmAndLeave());},child:Scaffold(
-    body:SafeArea(child:Column(children:[Padding(padding:const EdgeInsets.fromLTRB(18,4,18,8),child:_header()),Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,0,18,18),children:[
+    body:SafeArea(bottom:false,child:Column(children:[Padding(padding:const EdgeInsets.fromLTRB(18,4,18,8),child:_header()),Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,0,18,18),children:[
       if(!_fullScreen)...[const Text('خُذ وقتك، وابدأ بهدوء',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),const SizedBox(height:4),const Text('مساحة بسيطة لعملٍ واحد في كل مرة',style:TextStyle(fontSize:13,color:muted)),const SizedBox(height:13)],
       _timerPanel(MediaQuery.sizeOf(context).height),if(!_fullScreen)...[const SizedBox(height:14),_flowPanel(),const SizedBox(height:12),Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17)),child:const Text('الأزرار في مساحة آمنة فوق شريط النظام',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:12)))]
     ]))])),bottomNavigationBar:SafeArea(top:false,minimum:const EdgeInsets.only(bottom:4),child:Container(padding:const EdgeInsets.fromLTRB(18,8,18,10),color:canvasColor,child:_controls()))));
