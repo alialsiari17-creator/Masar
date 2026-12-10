@@ -10,18 +10,20 @@ jobs:
       - name: Check for prepared source package
         id: source
         run: |
-          if [ -f Masar-0.5.1+3-source.zip ]; then echo 'ready=true' >> "$GITHUB_OUTPUT"; else echo 'ready=false' >> "$GITHUB_OUTPUT"; fi
+          if [ -f Masar-0.5.1+3-source.zip.b64 ]; then echo 'ready=true' >> "$GITHUB_OUTPUT"; else echo 'ready=false' >> "$GITHUB_OUTPUT"; fi
       - name: Import externally prepared Masar source
         if: steps.source.outputs.ready == 'true'
         run: |
           set -euo pipefail
+          base64 --decode Masar-0.5.1+3-source.zip.b64 > /tmp/Masar-0.5.1+3-source.zip
           mkdir -p /tmp/masar-source
-          unzip -q Masar-0.5.1+3-source.zip -d /tmp/masar-source
+          unzip -q /tmp/Masar-0.5.1+3-source.zip -d /tmp/masar-source
           cp -a /tmp/masar-source/flutter_masar/. flutter_masar/
           cp /tmp/masar-source/README.md README.md
+          rm Masar-0.5.1+3-source.zip.b64
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add flutter_masar README.md
+          git add -A -- flutter_masar README.md Masar-0.5.1+3-source.zip.b64
           if ! git diff --cached --quiet; then
             git commit -m 'Import Masar 0.5.1+3 Flutter source [skip ci]'
             git push origin HEAD:main
@@ -53,7 +55,7 @@ jobs:
           set -euo pipefail
           test -n "$KEYSTORE_PART1" && test -n "$KEYSTORE_PART2" && test -n "$KEYSTORE_PART3" && test -n "$KEYSTORE_PASSWORD"
           printf '%s%s%s' "$KEYSTORE_PART1" "$KEYSTORE_PART2" "$KEYSTORE_PART3" | base64 --decode > generated/android/app/masar-release.p12
-          printf 'storeFile=app/masar-release.p12\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=masar_release\nstoreType=pkcs12\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > generated/android/key.properties
+          printf 'storeFile=app/masar-release.p12\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=masar_release\nstoreType=pkcs12\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > generated/android/key.properties
           chmod 600 generated/android/app/masar-release.p12 generated/android/key.properties
       - name: Analyze and test
         if: steps.source.outputs.ready == 'true'
