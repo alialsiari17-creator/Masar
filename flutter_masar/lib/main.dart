@@ -110,6 +110,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _task = TextEditingController();
   final _minutes = TextEditingController(text: '50');
   final _interval = TextEditingController(text: '0');
+  final _flowTitle = TextEditingController();
   Timer? _completionSync;
   Timer? _flowTimer;
   List<FlowTask> _flowTasks = [];
@@ -169,7 +170,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
   void _refreshFlow(){if(mounted)setState(()=>_flowNow=DateTime.now());}
   Future<void> _openFlowEditor() async {
-    final controller=TextEditingController(); var start=TimeOfDay.now();
+    final controller = _flowTitle;
+    controller.clear();
+    var start=TimeOfDay.now();
     if(start.hour*60+start.minute>=1380)start=const TimeOfDay(hour:22,minute:0);
     var end=TimeOfDay(hour:start.hour+1,minute:start.minute);
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,
@@ -209,7 +212,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               leading:IconButton(tooltip:'حذف المهمة',icon:const Icon(Icons.delete_outline_rounded),onPressed:()async{final list=[..._flowTasks]..removeAt(e.key);await _saveFlowTasks(list);if(sc.mounted)refresh((){});}))),
             TextButton(onPressed:()=>Navigator.of(sc).pop(),child:const Text('تم')),
           ]))))));
-    controller.dispose();
   }
 
   Future<void> _syncFromEngine() async {
@@ -780,6 +782,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     _task.dispose();
     _minutes.dispose();
     _interval.dispose();
+    _flowTitle.dispose();
     super.dispose();
   }
 }
