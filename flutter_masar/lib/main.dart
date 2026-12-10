@@ -467,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         Text(task?.title??'—',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(fontSize:active?12:11,color:ink,fontWeight:FontWeight.w700,height:1.25)),
         if(task!=null)...[const SizedBox(height:4),Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',style:TextStyle(fontSize:9,color:active?const Color(0xFF65745F):muted))]]));
     return Container(padding:const EdgeInsets.fromLTRB(13,13,13,14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(23)),child:Column(children:[
-      Row(children:[const Expanded(child:Text('فلو | خطة اليوم',style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800))),TextButton.icon(onPressed:_openFlowEditor,icon:const Icon(Icons.edit_calendar_rounded,size:17),label:const Text('إدارة'))]),
+      Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,spacing:8,runSpacing:0,children:[const Text('فلو | خطة اليوم',style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800)),TextButton.icon(onPressed:_openFlowEditor,icon:const Icon(Icons.edit_calendar_rounded,size:17),label:const Text('إدارة'))]),
       Row(children:[Expanded(child:slot('السابقة',s.previous)),const SizedBox(width:5),Expanded(child:slot('الحالية',s.current,active:true)),const SizedBox(width:5),Expanded(child:slot('التالية',s.next))]),
       const SizedBox(height:7),Text(_flowTasks.isEmpty?'أضف مهام اليوم لتنتقل بينها تلقائيًا حسب الوقت':'تتغير المهمة الحالية تلقائيًا مع وقت الجهاز',textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11))]));
   }
@@ -537,19 +537,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       );
 
+  Widget _statusPill() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(color: const Color(0xFFEAF4DC), borderRadius: BorderRadius.circular(30)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF6D9C4D), shape: BoxShape.circle)),
+      const SizedBox(width: 6),
+      Text(_statusLabel, style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700)),
+    ]),
+  );
+
   Widget _timerPanel(double screenHeight) {
+    final compactHeader = MediaQuery.sizeOf(context).width < 390 ||
+        MediaQuery.textScalerOf(context).scale(12) >= 18;
     final h = (screenHeight * .37).clamp(245.0, 330.0).toDouble();
     return Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26),
       border: Border.all(color: const Color(0xFFE3EADF)), boxShadow: const [BoxShadow(color: Color(0x1014202B), blurRadius: 20, offset: Offset(0, 7))]),
       child: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 11, 10, 0), child: Row(children: [
-          const Expanded(child: Text('مساحة تركيزك', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: const Color(0xFFEAF4DC), borderRadius: BorderRadius.circular(30)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF6D9C4D), shape: BoxShape.circle)),
-              const SizedBox(width: 6), Text(_statusLabel, style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))])),
-          IconButton(tooltip: _fullScreen ? 'عودة' : 'عرض كامل', onPressed: () => setState(() => _fullScreen = !_fullScreen),
-            icon: Icon(_fullScreen ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
-        ])),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 11, 10, 0), child: compactHeader
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                const Expanded(child: Text('مساحة تركيزك', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
+                IconButton(tooltip: _fullScreen ? 'عودة' : 'عرض كامل', onPressed: () => setState(() => _fullScreen = !_fullScreen),
+                  icon: Icon(_fullScreen ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
+              ]),
+              Align(alignment: Alignment.centerLeft, child: _statusPill()),
+            ])
+          : Row(children: [
+              const Expanded(child: Text('مساحة تركيزك', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
+              _statusPill(),
+              IconButton(tooltip: _fullScreen ? 'عودة' : 'عرض كامل', onPressed: () => setState(() => _fullScreen = !_fullScreen),
+                icon: Icon(_fullScreen ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
+            ])),
         SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: _visual == 10 ? 0 : h),
         Padding(padding: const EdgeInsets.fromLTRB(16, 1, 16, 14), child: Column(children: [
           Text(_activeTask.isEmpty ? 'ابدأ من الشيء الأهم' : _activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,

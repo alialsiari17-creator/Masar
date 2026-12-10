@@ -138,6 +138,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(const MasarApp());
       await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.takeException(), isNull, reason: 'home layout at 200% text scale');
       await tester.tap(find.byTooltip('الإعدادات'));
       await tester.pumpAndSettle();
       final first = find.byKey(const ValueKey<String>('timer-option-0'));
