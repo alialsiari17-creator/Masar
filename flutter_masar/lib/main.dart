@@ -331,12 +331,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       on MissingPluginException { if(mounted)_showMessage('حدّث التطبيق لاستخدام فلو'); }
       on FormatException { if(mounted)setState(()=>_flowTasks=[]); }
   }
-  Future<void> _saveFlowTasks(List<FlowTask> tasks) async {
+  Future<bool> _saveFlowTasks(List<FlowTask> tasks) async {
     try {
-      await _bridge.invokeMethod<void>('flowSave',{'json':jsonEncode(tasks.map((t)=>t.toJson()).toList())});
-      if(mounted)setState(()=>_flowTasks=[...tasks]);
-    } on PlatformException { if(mounted)_showMessage('تعذر حفظ خطة فلو على هذا الجهاز'); }
-      on MissingPluginException { if(mounted)_showMessage('حدّث التطبيق لاستخدام فلو'); }
+      await _bridge.invokeMethod<void>('flowSave', {'json': jsonEncode(tasks.map((t) => t.toJson()).toList())});
+      if (mounted) setState(() => _flowTasks = [...tasks]);
+      return true;
+    } on PlatformException {
+      if (mounted) _showMessage('تعذر حفظ خطة فلو على هذا الجهاز');
+      return false;
+    } on MissingPluginException {
+      if (mounted) _showMessage('حدّث التطبيق لاستخدام فلو');
+      return false;
+    }
   }
   void _refreshFlow(){if(mounted)setState(()=>_flowNow=DateTime.now());}
   Future<void> _saveWeeklyTemplate(int weekday) async {
@@ -375,19 +381,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('استبدال الخطة')),
       ],
     ));
-    if (replace != true) return;
-    await _saveFlowTasks(tasks);
-    _showMessage('تم استيراد ${tasks.length} مهمة إلى فلو');
+    if (replace != true || !mounted) return;
+    final previous = [..._flowTasks];
+    final saved = await _saveFlowTasks(tasks);
+    if (!saved || !mounted) return;
+    await Navigator.of(context).maybePop();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('تم استيراد ${tasks.length} مهمة إلى فلو'),
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(label: 'تراجع', onPressed: () { unawaited(_saveFlowTasks(previous).then<void>((_) {})); }),
+    ));
   }
   Future<void> _openFlowImport() async {
-    final controller=TextEditingController();
-    await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
-      title:Text('استيراد فلو'),
-      content:TextField(controller:controller,maxLines:7,decoration:const InputDecoration(hintText:'ألصق JSON المُصدّر من Masar')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:Text('إلغاء')),
-        FilledButton(onPressed:()async{await _importFlowText(controller.text);if(dialogContext.mounted)Navigator.pop(dialogContext);},child:Text('استيراد'))],
-    ));
+    final controller = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('استيراد فلو'),
+        content: TextField(key: const ValueKey<String>('flow-import-json'), controller: controller,
+          maxLines: 7, decoration: const InputDecoration(hintText: 'ألصق JSON المُصدّر من Masar')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('مراجعة الاستيراد')),
+        ],
+      ),
+    );
     controller.dispose();
+    if (text != null && mounted) await _importFlowText(text);
   }
 
   Future<void> _openReschedule() async {
@@ -425,11 +446,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
     if (apply != true || !mounted) return;
-    await _saveFlowTasks(proposed);
+    final saved = await _saveFlowTasks(proposed);
+    if (!saved || !mounted) return;
+    // The Flow editor is a modal sheet. Close it so the undo action is not hidden behind it.
+    await Navigator.of(context).maybePop();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text('تم تعديل ${proposed.length - firstChanged} مهمة في فلو'), duration: const Duration(seconds: 8),
-      action: SnackBarAction(label: 'تراجع', onPressed: () { unawaited(_saveFlowTasks(original)); }),
+      action: SnackBarAction(label: 'تراجع', onPressed: () { unawaited(_saveFlowTasks(original).then<void>((_) {})); }),
     ));
   }
 

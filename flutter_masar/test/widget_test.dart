@@ -144,12 +144,42 @@ void main() {
     expect(find.textContaining('بعد: 09:15–10:15'), findsNothing, reason: 'the unselected first task must stay unchanged');
     expect(find.textContaining('بعد: 10:35–11:35'), findsOneWidget);
     expect(savedFlowData, isEmpty, reason: 'reviewing must not save the proposal');
-    await tester.tap(find.byKey(const ValueKey<String>('flow-reschedule-confirm'))); await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const ValueKey<String>('flow-reschedule-confirm'))); await tester.pumpAndSettle();
     expect(savedFlowData, isNotEmpty);
     final shifted = (jsonDecode(savedFlowData.last) as List).cast<Map>();
     expect(shifted[0]['startMinute'], 540); expect(shifted[1]['startMinute'], 635);
-    await tester.tap(find.text('تراجع')); await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('تراجع'), findsOneWidget, reason: 'the undo action must be visible after the editor closes');
+    await tester.tap(find.text('تراجع')); await tester.pumpAndSettle();
     expect(jsonDecode(savedFlowData.last), jsonDecode(originalJson)); expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); tester.view.resetViewPadding();
+  });
+
+  testWidgets('Flow import confirms replacement and exposes an undo backup', (tester) async {
+    addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+    tester.view.devicePixelRatio = 1; tester.view.physicalSize = const Size(360, 800);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    const original = FlowTask(title: 'الخطة الأصلية', startMinute: 540, endMinute: 600,
+      subtasks: ['مسودة'], completedSubtasks: [true], resumeNote: 'ابدأ من الملاحظة');
+    const imported = FlowTask(title: 'الخطة الجديدة', startMinute: 620, endMinute: 680);
+    fakeFlowData = jsonEncode([original.toJson()]);
+    await tester.pumpWidget(const MasarApp()); await tester.pump(const Duration(milliseconds: 80));
+    await tester.scrollUntilVisible(find.text('فلو | خطة اليوم'), 120, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('إدارة')); await tester.tap(find.text('إدارة')); await tester.pumpAndSettle();
+    final importButton = find.text('استيراد');
+    await tester.ensureVisible(importButton); await tester.tap(importButton); await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey<String>('flow-import-json')), jsonEncode([imported.toJson()]));
+    await tester.tap(find.text('مراجعة الاستيراد')); await tester.pumpAndSettle();
+    expect(find.text('مراجعة استيراد فلو'), findsOneWidget);
+    await tester.tap(find.text('استبدال الخطة')); await tester.pumpAndSettle();
+    expect((jsonDecode(savedFlowData.last) as List).single['title'], 'الخطة الجديدة');
+    expect(find.text('تراجع'), findsOneWidget);
+    await tester.tap(find.text('تراجع')); await tester.pumpAndSettle();
+    final restored = (jsonDecode(savedFlowData.last) as List).single as Map;
+    expect(restored['title'], 'الخطة الأصلية');
+    expect((restored['subtasks'] as List).single['done'], isTrue);
+    expect(restored['resumeNote'], 'ابدأ من الملاحظة');
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); tester.view.resetViewPadding();
   });
