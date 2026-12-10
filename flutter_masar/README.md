@@ -1,5 +1,5 @@
 # Masar | مسار التركيز
 
-Flutter Android app, package `org.masar.focus`, version `0.6.6+13`. It includes Flow, the native Android timer service, ten tappable timer visualizations with a single-column large-text layout on compact screens with announced selected states, full-viewport expanded artwork, separate readable time digits, and safe-area controls.
+Flutter Android app, package `org.masar.focus`, version `0.6.7+14`. It includes Flow, the native Android timer service, ten tappable timer visualizations with a single-column large-text layout on compact screens with announced selected states, full-viewport expanded artwork, separate readable time digits, and safe-area controls.
 
 Run `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test`, then `flutter build apk --release --target-platform android-arm64`. Automated widget tests do not establish behavior on a physical phone; this build has not been tested on a physical device. GitHub Actions uses signing secrets only at build time.

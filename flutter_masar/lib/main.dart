@@ -347,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _settingsSwitch({required String title, required String subtitle, required bool value, required ValueChanged<bool> onChanged) =>
+  Widget _settingsSwitch({required String title, required String subtitle, required bool value, required ValueChanged<bool> onChanged}) =>
 Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: MergeSemantics(child: Row(children: [
 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 Text(title, textAlign: TextAlign.right, style: const TextStyle(color: ink, fontWeight: FontWeight.w700)),
