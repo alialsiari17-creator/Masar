@@ -49,6 +49,13 @@ void main() {
     }
   });
 
+  test('visual direction and response never change timer time math', () {
+    expect(visualProgressOf(0,1,false),0); expect(visualProgressOf(1,1,false),1);
+    expect(visualProgressOf(.5,1,false),.5); expect(visualProgressOf(0,1,true),1);
+    expect(visualProgressOf(1,1,true),0); expect(visualProgressOf(.5,0,false),lessThan(.5));
+    expect(visualProgressOf(.5,2,false),greaterThan(.5)); expect(progressOf(60000,30000),.5);
+  });
+
   test('ten timer visuals retain candle and fill without spirals or waves', () {
     expect(shapeNames, hasLength(10)); expect(shapeNames, contains('الشمعة')); expect(shapeNames, contains('الامتلاء'));
     expect(shapeNames, contains('الساعة الرملية'));
@@ -190,7 +197,7 @@ expect(prefsException, isNull, reason: 'preferences sheet layout at 200% text sc
         expect(tester.getSemantics(option).hasFlag(SemanticsFlag.isSelected), isTrue, reason: shapeNames[i]);
         expect(tester.takeException(), isNull, reason: shapeNames[i]);
       }
-      final soundPicker = find.byWidgetPredicate((w) => w is DropdownButtonFormField<int>);
+      final soundPicker = find.byKey(const ValueKey<String>('sound-picker'));
 expect(soundPicker, findsOneWidget);
 await tester.ensureVisible(soundPicker);
 await tester.pumpAndSettle();

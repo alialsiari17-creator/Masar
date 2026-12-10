@@ -5,11 +5,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-const ink = Color(0xFF14202B);
-const canvasColor = Color(0xFFF3F5F2);
-const panelColor = Color(0xFF17252F);
-const mint = Color(0xFFB7F36B);
-const muted = Color(0xFF52616A);
+class MasarPalette {
+  const MasarPalette({required this.ink, required this.canvas, required this.panel, required this.accent, required this.muted, required this.highlight, required this.gold, required this.sky});
+  final Color ink, canvas, panel, accent, muted, highlight, gold, sky;
+}
+const masarPalettes = <MasarPalette>[
+  MasarPalette(ink:Color(0xFF14202B),canvas:Color(0xFFF3F7F1),panel:Color(0xFFFFFFFF),accent:Color(0xFFB7F36B),muted:Color(0xFF455A4D),highlight:Color(0xFFB7F36B),gold:Color(0xFFF4BE65),sky:Color(0xFFDCECF3)),
+  MasarPalette(ink:Color(0xFF18314A),canvas:Color(0xFFF0F7FC),panel:Color(0xFFFFFFFF),accent:Color(0xFF93D9F2),muted:Color(0xFF3B586B),highlight:Color(0xFF8BD9F4),gold:Color(0xFFFFCC75),sky:Color(0xFFD7ECF8)),
+  MasarPalette(ink:Color(0xFF35232D),canvas:Color(0xFFFFF5F1),panel:Color(0xFFFFFFFF),accent:Color(0xFFFFC3A8),muted:Color(0xFF624653),highlight:Color(0xFFFFC7A8),gold:Color(0xFFFFD88D),sky:Color(0xFFE8EAF8)),
+];
+final ValueNotifier<int> paletteSelection = ValueNotifier<int>(0);
+MasarPalette get activePalette => masarPalettes[paletteSelection.value.clamp(0, masarPalettes.length - 1).toInt()];
+Color get ink => activePalette.ink;
+Color get canvasColor => activePalette.canvas;
+Color get panelColor => activePalette.panel;
+Color get mint => activePalette.accent;
+Color get muted => activePalette.muted;
 const shapeNames = <String>[
   'دائرة التمدد', 'الشمعة', 'الامتلاء', 'الساعة الرملية', 'الشروق',
   'مكعبات', 'نمو النبات', 'القمر', 'الجبل', 'النافذة',
@@ -38,6 +49,13 @@ double circleExpansionRadius(Size size, double progress) {
   final minRadius = (math.min(size.width, size.height) * .02).toDouble();
   final maxRadius = math.sqrt(size.width * size.width + size.height * size.height) * .5;
   return (minRadius + (maxRadius - minRadius) * p).clamp(minRadius, maxRadius).toDouble();
+}
+
+double visualProgressOf(double timerProgress, int speedIndex, bool reversed) {
+  final p = timerProgress.clamp(0.0, 1.0).toDouble();
+  final exponent = speedIndex == 0 ? 1.35 : (speedIndex == 2 ? 0.74 : 1.0);
+  final eased = math.pow(p, exponent).toDouble().clamp(0.0, 1.0).toDouble();
+  return reversed ? 1.0 - eased : eased;
 }
 
 
@@ -87,27 +105,19 @@ class MasarApp extends StatelessWidget {
   const MasarApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'Masar',
-        debugShowCheckedModeBanner: false,
-        locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF678E50),
-            brightness: Brightness.light,
-          ),
-          scaffoldBackgroundColor: canvasColor,
-          fontFamily: 'sans-serif',
-          textTheme: const TextTheme(
-            bodyMedium: TextStyle(color: ink),
-            titleMedium: TextStyle(color: ink, fontWeight: FontWeight.w700),
-          ),
-        ),
-        home: const HomeScreen(),
-      );
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: paletteSelection,
+    builder: (context, themeIndex, _) => MaterialApp(
+      title: 'Masar', debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'), supportedLocales: const [Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: ThemeData(useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: activePalette.accent, brightness: Brightness.light),
+        scaffoldBackgroundColor: activePalette.canvas, fontFamily: 'sans-serif',
+        textTheme: TextTheme(bodyMedium: TextStyle(color: ink), titleMedium: TextStyle(color: ink, fontWeight: FontWeight.w700))),
+      home: const HomeScreen(),
+    ),
+  );
 }
 
 class HomeScreen extends StatefulWidget {
@@ -141,6 +151,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _total = 0;
   int _visual = 0;
   int _sound = 0;
+  int _themeIndex = 0, _visualSpeed = 1, _startTone = 0, _endTone = 1;
+  bool _reverseVisual = false, _reduceMotion = false, _haptic = true;
   bool _tick = false;
   bool _focus = false;
   bool _interruptionActive = false;
@@ -221,10 +233,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _openFlowImport() async {
     final controller=TextEditingController();
     await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
-      title:const Text('استيراد فلو'),
+      title:Text('استيراد فلو'),
       content:TextField(controller:controller,maxLines:7,decoration:const InputDecoration(hintText:'ألصق JSON المُصدّر من Masar')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
-        FilledButton(onPressed:()async{await _importFlowText(controller.text);if(dialogContext.mounted)Navigator.pop(dialogContext);},child:const Text('استيراد'))],
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:Text('إلغاء')),
+        FilledButton(onPressed:()async{await _importFlowText(controller.text);if(dialogContext.mounted)Navigator.pop(dialogContext);},child:Text('استيراد'))],
     ));
     controller.dispose();
   }
@@ -242,8 +254,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         decoration:const BoxDecoration(color:Colors.white,borderRadius:BorderRadius.vertical(top:Radius.circular(28))),
         child:SingleChildScrollView(padding:EdgeInsets.fromLTRB(20,18,20,20+MediaQuery.viewInsetsOf(sc).bottom),
           child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            const Text('خطة فلو اليومية',textAlign:TextAlign.right,style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
-            const SizedBox(height:5),const Text('أضف مهامًا بوقت بداية ونهاية، من دون تداخل.',textAlign:TextAlign.right,style:TextStyle(color:muted,fontSize:13)),
+            Text('خطة فلو اليومية',textAlign:TextAlign.right,style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
+            const SizedBox(height:5),Text('أضف مهامًا بوقت بداية ونهاية، من دون تداخل.',textAlign:TextAlign.right,style:TextStyle(color:muted,fontSize:13)),
             const SizedBox(height:14),TextField(controller:controller,decoration:_inputDecoration('اسم المهمة',Icons.task_alt_rounded)),
             const SizedBox(height:8),TextField(controller:_flowSubtasks,maxLines:2,decoration:_inputDecoration('خطوات فرعية، كل خطوة في سطر',Icons.checklist_rounded)),
             const SizedBox(height:8),TextField(controller:_flowResumeNote,maxLines:2,decoration:_inputDecoration('ملاحظة للعودة لهذه المهمة',Icons.bookmark_outline_rounded)),
@@ -270,19 +282,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               if(title.isEmpty){_showMessage('اكتب اسم المهمة أولًا');return;}
               if(!validFlowTasks(updated)){_showMessage('تحقق من الوقت: النهاية بعد البداية، ومن دون تداخل');return;}
               await _saveFlowTasks(updated);controller.clear();_flowSubtasks.clear();_flowResumeNote.clear();if(sc.mounted)refresh((){});
-            },child:const Text('إضافة إلى فلو', textAlign: TextAlign.center, softWrap: true),style:FilledButton.styleFrom(backgroundColor:ink,foregroundColor:Colors.white)),
-            if(_flowTasks.isEmpty)const Padding(padding:EdgeInsets.all(14),child:Text('لم تضف مهامًا لهذا اليوم بعد',textAlign:TextAlign.center,style:TextStyle(color:muted)))
+            },child:Text('إضافة إلى فلو', textAlign: TextAlign.center, softWrap: true),style:FilledButton.styleFrom(backgroundColor:ink,foregroundColor:Colors.white)),
+            if(_flowTasks.isEmpty)Padding(padding:EdgeInsets.all(14),child:Text('لم تضف مهامًا لهذا اليوم بعد',textAlign:TextAlign.center,style:TextStyle(color:muted)))
             else ..._flowTasks.asMap().entries.map((e)=>ListTile(contentPadding:EdgeInsets.zero,
               title:Text(e.value.title,textAlign:TextAlign.right),subtitle:Text('${formatFlowMinute(e.value.startMinute)} – ${formatFlowMinute(e.value.endMinute)}',textAlign:TextAlign.right),
-              leading:IconButton(tooltip:'حذف المهمة',icon:const Icon(Icons.delete_outline_rounded),onPressed:()async{final list=[..._flowTasks]..removeAt(e.key);await _saveFlowTasks(list);if(sc.mounted)refresh((){});}))),
+              leading:IconButton(tooltip:'حذف المهمة',icon:Icon(Icons.delete_outline_rounded),onPressed:()async{final list=[..._flowTasks]..removeAt(e.key);await _saveFlowTasks(list);if(sc.mounted)refresh((){});}))),
             DropdownButton<int>(value:_templateWeekday,isExpanded:true,items:List.generate(7,(i)=>DropdownMenuItem(value:i+1,child:Text('قالب ${weekdayNames[i]}'))),onChanged:(v){if(v!=null)refresh(()=>_templateWeekday=v);}),
             Wrap(spacing:6,runSpacing:4,children:[
-              OutlinedButton.icon(onPressed:()=>_saveWeeklyTemplate(_templateWeekday),icon:const Icon(Icons.save_outlined),label:const Text('حفظ قالب اليوم')),
-              OutlinedButton.icon(onPressed:()=>_applyWeeklyTemplate(_templateWeekday),icon:const Icon(Icons.event_repeat_rounded),label:const Text('تطبيق القالب')),
-              OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:jsonEncode(_flowTasks.map((t)=>t.toJson()).toList())));if(mounted)_showMessage('نُسخت خطة فلو كـ JSON');},icon:const Icon(Icons.copy_rounded),label:const Text('تصدير')),
-              OutlinedButton.icon(onPressed:_openFlowImport,icon:const Icon(Icons.file_download_outlined),label:const Text('استيراد')),
+              OutlinedButton.icon(onPressed:()=>_saveWeeklyTemplate(_templateWeekday),icon:Icon(Icons.save_outlined),label:Text('حفظ قالب اليوم')),
+              OutlinedButton.icon(onPressed:()=>_applyWeeklyTemplate(_templateWeekday),icon:Icon(Icons.event_repeat_rounded),label:Text('تطبيق القالب')),
+              OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:jsonEncode(_flowTasks.map((t)=>t.toJson()).toList())));if(mounted)_showMessage('نُسخت خطة فلو كـ JSON');},icon:Icon(Icons.copy_rounded),label:Text('تصدير')),
+              OutlinedButton.icon(onPressed:_openFlowImport,icon:Icon(Icons.file_download_outlined),label:Text('استيراد')),
             ]),
-            TextButton(onPressed:()=>Navigator.of(sc).pop(),child:const Text('تم')),
+            TextButton(onPressed:()=>Navigator.of(sc).pop(),child:Text('تم')),
           ]))))));
   }
 
@@ -313,6 +325,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (!_loaded) {
           _visual = (data['visual'] as int? ?? 0).clamp(0, 10).toInt();
           _sound = (data['sound'] as int? ?? 0).clamp(0, 2).toInt();
+          _themeIndex = (data['themeIndex'] as int? ?? 0).clamp(0, 2).toInt();
+          _visualSpeed = (data['visualSpeed'] as int? ?? 1).clamp(0, 2).toInt();
+          _reverseVisual = data['reverseVisual'] as bool? ?? false;
+          _reduceMotion = data['reduceMotion'] as bool? ?? false;
+          _startTone = (data['startTone'] as int? ?? 0).clamp(0, 2).toInt();
+          _endTone = (data['endTone'] as int? ?? 1).clamp(0, 2).toInt();
+          _haptic = data['haptic'] as bool? ?? true;
+          paletteSelection.value = _themeIndex;
           _tick = data['tick'] as bool? ?? false;
           _focus = data['focus'] as bool? ?? false;
           _task.text = _activeTask;
@@ -364,8 +384,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<bool> _saveSettings() => _invoke('settings', {
-        'visual': _visual,
-        'sound': _sound,
+        'visual': _visual, 'sound': _sound, 'themeIndex': _themeIndex,
+        'visualSpeed': _visualSpeed, 'reverseVisual': _reverseVisual, 'reduceMotion': _reduceMotion,
+        'startTone': _startTone, 'endTone': _endTone, 'haptic': _haptic,
         'tick': _tick,
         'focus': _focus,
         'interval': (int.tryParse(_interval.text) ?? 0).clamp(0, 1440).toInt(),
@@ -387,11 +408,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _offerBreak() async {
     if (!mounted || _breakMinutes <= 0) return;
     final choice = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('انتهت الجلسة'),
+      title: Text('انتهت الجلسة'),
       content: Text('هل تريد استراحة اختيارية لمدة $_breakMinutes دقائق؟'),
       actions: [
-        TextButton(onPressed: ()=>Navigator.pop(context, false), child: const Text('تخطي الآن')),
-        FilledButton(onPressed: ()=>Navigator.pop(context, true), child: const Text('ابدأ الاستراحة')),
+        TextButton(onPressed: ()=>Navigator.pop(context, false), child: Text('تخطي الآن')),
+        FilledButton(onPressed: ()=>Navigator.pop(context, true), child: Text('ابدأ الاستراحة')),
       ],
     ));
     if (choice == true && mounted) {
@@ -445,7 +466,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               )).toList(),
             ),
             if (_suggestedMinutes > 0) Padding(padding: const EdgeInsets.only(top: 8),
-              child: ActionChip(avatar: const Icon(Icons.auto_awesome_outlined, size: 17),
+              child: ActionChip(avatar: Icon(Icons.auto_awesome_outlined, size: 17),
                 label: Text('اقتراح من جلساتك: $_suggestedMinutes دقيقة'),
                 onPressed: ()=>updateSheet(()=>_minutes.text='$_suggestedMinutes'))),
             const SizedBox(height: 22),
@@ -458,8 +479,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     Navigator.of(sheetContext).pop();
                   }
                 },
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('ابدأ التركيز'),
+                icon: Icon(Icons.play_arrow_rounded),
+                label: Text('ابدأ التركيز'),
                 style: FilledButton.styleFrom(
                   backgroundColor: ink,
                   foregroundColor: Colors.white,
@@ -487,9 +508,9 @@ Padding(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(title, textAlign: TextAlign.right,
-                style: const TextStyle(color: ink, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: ink, fontWeight: FontWeight.w700)),
             Text(subtitle, textAlign: TextAlign.right,
-                style: const TextStyle(color: muted, fontSize: 12)),
+                style: TextStyle(color: muted, fontSize: 12)),
           ],
         );
         final control = Switch(value: value, onChanged: onChanged);
@@ -516,8 +537,22 @@ Future<void> _openPreferences() async {
         context: sheetContext, title: 'تجربة المؤقت',
         subtitle: 'عشرة تصورات واضحة، ويمكنك إخفاء المؤثر متى شئت.',
         children: [
+          const SizedBox(height: 12),
+          Text('المظهر والحركة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<int>(key: const ValueKey<String>('theme-palette-picker'), value: _themeIndex, isExpanded: true,
+            decoration: _inputDecoration('لوحة الألوان', Icons.palette_outlined),
+            items: const [DropdownMenuItem(value:0,child:Text('أخضر مشرق')),DropdownMenuItem(value:1,child:Text('أزرق هادئ')),DropdownMenuItem(value:2,child:Text('خوخي دافئ'))],
+            onChanged:(value){if(value!=null){updateSheet(()=>_themeIndex=value);paletteSelection.value=value;unawaited(_saveSettings());}}),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int>(key: const ValueKey<String>('timer-motion-picker'), value: _visualSpeed, isExpanded:true,
+            decoration:_inputDecoration('استجابة التقدم البصري',Icons.speed_rounded),
+            items:const [DropdownMenuItem(value:0,child:Text('تدرج هادئ')),DropdownMenuItem(value:1,child:Text('منتظم')),DropdownMenuItem(value:2,child:Text('تقدم أسرع في البداية'))],
+            onChanged:(value){if(value!=null){updateSheet(()=>_visualSpeed=value);unawaited(_saveSettings());}}),
+          _settingsSwitch(title:'عكس اتجاه التقدم المرئي',subtitle:'لا يغيّر مدة المؤقت الفعلية',value:_reverseVisual,onChanged:(value){updateSheet(()=>_reverseVisual=value);unawaited(_saveSettings());}),
+          _settingsSwitch(title:'تقليل حركة الرسم',subtitle:'يحدّث العرض على فواصل أهدأ',value:_reduceMotion,onChanged:(value){updateSheet(()=>_reduceMotion=value);unawaited(_saveSettings());}),
           const SizedBox(height: 15),
-          const Text('اختر شكل المؤقت', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
+          Text('اختر شكل المؤقت', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
           const SizedBox(height: 9),
           GridView.builder(
             itemCount: shapeNames.length, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
@@ -559,14 +594,23 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           TextField(controller:_breakMinutesController,keyboardType:TextInputType.number,
             decoration:_inputDecoration('اقتراح استراحة بعد الجلسة بالدقائق',Icons.coffee_outlined).copyWith(helperText:'صفر لإيقاف الاقتراح'),onSubmitted:(_)=>_saveSettings()),
           const SizedBox(height: 10),
-          DropdownButtonFormField<int>(value: _sound, isExpanded: true, decoration: _inputDecoration('نغمة التذكير', Icons.graphic_eq_rounded),
-            items: const [DropdownMenuItem(value: 0, child: Text('صفير قصير')), DropdownMenuItem(value: 1, child: Text('جرس')), DropdownMenuItem(value: 2, child: Text('نغمة رقمية'))],
-            onChanged: (value) { if (value != null) { updateSheet(() => _sound = value); unawaited(_saveSettings()); } }),
-          const SizedBox(height: 14),
+          DropdownButtonFormField<int>(key:const ValueKey<String>('sound-picker'),value:_sound,isExpanded:true,decoration:_inputDecoration('نغمة التذكير',Icons.graphic_eq_rounded),
+            items:const [DropdownMenuItem(value:0,child:Text('صفير قصير')),DropdownMenuItem(value:1,child:Text('جرس')),DropdownMenuItem(value:2,child:Text('نغمة رقمية'))],
+            onChanged:(value){if(value!=null){updateSheet(()=>_sound=value);unawaited(_saveSettings());}}),
+          const SizedBox(height:8),
+          DropdownButtonFormField<int>(key:const ValueKey<String>('start-tone-picker'),value:_startTone,isExpanded:true,decoration:_inputDecoration('تنبيه بداية الجلسة',Icons.play_circle_outline_rounded),
+            items:const [DropdownMenuItem(value:0,child:Text('صفير')),DropdownMenuItem(value:1,child:Text('جرس')),DropdownMenuItem(value:2,child:Text('نغمة رقمية'))],
+            onChanged:(value){if(value!=null){updateSheet(()=>_startTone=value);unawaited(_saveSettings());}}),
+          const SizedBox(height:8),
+          DropdownButtonFormField<int>(key:const ValueKey<String>('end-tone-picker'),value:_endTone,isExpanded:true,decoration:_inputDecoration('تنبيه نهاية الجلسة',Icons.stop_circle_outlined),
+            items:const [DropdownMenuItem(value:0,child:Text('صفير')),DropdownMenuItem(value:1,child:Text('جرس')),DropdownMenuItem(value:2,child:Text('نغمة رقمية'))],
+            onChanged:(value){if(value!=null){updateSheet(()=>_endTone=value);unawaited(_saveSettings());}}),
+          _settingsSwitch(title:'اهتزاز عند البداية والنهاية',subtitle:'يمكن إيقافه من هنا',value:_haptic,onChanged:(value){updateSheet(()=>_haptic=value);unawaited(_saveSettings());}),
+          const SizedBox(height:14),
           SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () async { await _saveSettings(); if (sheetContext.mounted) Navigator.of(sheetContext).pop(); },
-            icon: const Icon(Icons.check_rounded), label: const Text('حفظ الإعدادات'))),
+            icon: Icon(Icons.check_rounded), label: Text('حفظ الإعدادات'))),
           const SizedBox(height: 8),
-          const Text('قد تؤثر إعدادات البطارية والإشعارات في استمرار الصوت بالخلفية. وضع التركيز لا يمنع المكالمات أو أزرار النظام.', style: TextStyle(color: muted, fontSize: 12, height: 1.6)),
+          Text('قد تؤثر إعدادات البطارية والإشعارات في استمرار الصوت بالخلفية. وضع التركيز لا يمنع المكالمات أو أزرار النظام.', style: TextStyle(color: muted, fontSize: 12, height: 1.6)),
         ],
       )),
     );
@@ -590,9 +634,9 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           Center(child: Container(width: 42, height: 4,
             decoration: BoxDecoration(color: const Color(0xFFDCE2DD), borderRadius: BorderRadius.circular(8)))),
           const SizedBox(height: 21),
-          Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: ink)),
+          Text(title, style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: ink)),
           const SizedBox(height: 5),
-          Text(subtitle, style: const TextStyle(color: muted, fontSize: 14)),
+          Text(subtitle, style: TextStyle(color: muted, fontSize: 14)),
           ...children,
         ],
       )),
@@ -635,8 +679,8 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           const SizedBox(height: 4),
           Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',
             style: TextStyle(fontSize: 9, color: active ? const Color(0xFF65745F) : muted)),
-          if (task.subtasks.isNotEmpty) Text('${task.subtasks.length} خطوات',style:const TextStyle(fontSize:9,color:muted)),
-          if (active && task.resumeNote.isNotEmpty) Text(task.resumeNote,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9,color:muted)),
+          if (task.subtasks.isNotEmpty) Text('${task.subtasks.length} خطوات',style:TextStyle(fontSize:9,color:muted)),
+          if (active && task.resumeNote.isNotEmpty) Text(task.resumeNote,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:muted)),
         ],
       ]),
     );
@@ -653,14 +697,14 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       child: Column(children: [
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8, runSpacing: 0, children: [
-            const Text('فلو | خطة اليوم', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800)),
-            TextButton.icon(onPressed: _openFlowEditor, icon: const Icon(Icons.edit_calendar_rounded, size: 17),
-              label: const Text('إدارة')),
+            Text('فلو | خطة اليوم', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800)),
+            TextButton.icon(onPressed: _openFlowEditor, icon: Icon(Icons.edit_calendar_rounded, size: 17),
+              label: Text('إدارة')),
           ]),
         slots,
         const SizedBox(height: 7),
         Text(_flowTasks.isEmpty ? 'أضف مهام اليوم لتنتقل بينها تلقائيًا حسب الوقت' : 'تتغير المهمة الحالية تلقائيًا مع وقت الجهاز',
-          textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 11)),
+          textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
       ]),
     );
   }
@@ -677,12 +721,12 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     final choice = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('مغادرة جلسة التركيز؟'),
-        content: const Text('يمكنك المتابعة أو إيقاف المؤقت والخروج. لا يمنع التطبيق أزرار النظام.'),
+        title: Text('مغادرة جلسة التركيز؟'),
+        content: Text('يمكنك المتابعة أو إيقاف المؤقت والخروج. لا يمنع التطبيق أزرار النظام.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, 'stay'), child: const Text('متابعة')),
-          TextButton(onPressed: () => Navigator.pop(dialogContext, 'pause'), child: const Text('إيقاف مؤقت والخروج')),
-          TextButton(onPressed: () => Navigator.pop(dialogContext, 'exit'), child: const Text('خروج فوري')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, 'stay'), child: Text('متابعة')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, 'pause'), child: Text('إيقاف مؤقت والخروج')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, 'exit'), child: Text('خروج فوري')),
         ],
       ),
     );
@@ -708,10 +752,10 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
               color: ink,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Icon(Icons.hourglass_bottom_rounded, color: mint, size: 25),
+            child: Icon(Icons.hourglass_bottom_rounded, color: mint, size: 25),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -724,7 +768,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           IconButton.filledTonal(
             tooltip: 'الإعدادات',
             onPressed: _openPreferences,
-            icon: const Icon(Icons.tune_rounded),
+            icon: Icon(Icons.tune_rounded),
             style: IconButton.styleFrom(backgroundColor: const Color(0xFFE6EBE3), foregroundColor: ink),
           ),
         ],
@@ -738,7 +782,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF6D9C4D), shape: BoxShape.circle)),
       const SizedBox(width: 6),
       Flexible(child: Text(_statusLabel, maxLines: 2, softWrap: true, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))),
+        style: TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))),
     ]),
   );
 
@@ -752,7 +796,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
         Padding(padding: const EdgeInsets.fromLTRB(16, 11, 10, 0), child: compactHeader
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                const Expanded(child: Text('مساحة تركيزك', maxLines: 1, overflow: TextOverflow.ellipsis,
+                Expanded(child: Text('مساحة تركيزك', maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
                 IconButton(tooltip: _fullScreen ? 'عودة' : 'عرض كامل', onPressed: () => setState(() => _fullScreen = !_fullScreen),
                   icon: Icon(_fullScreen ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
@@ -760,25 +804,27 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
               Align(alignment: Alignment.centerLeft, child: _statusPill()),
             ])
           : Row(children: [
-              const Expanded(child: Text('مساحة تركيزك', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
+              Expanded(child: Text('مساحة تركيزك', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
               _statusPill(),
               IconButton(tooltip: _fullScreen ? 'عودة' : 'عرض كامل', onPressed: () => setState(() => _fullScreen = !_fullScreen),
                 icon: Icon(_fullScreen ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
             ])),
-        SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: _visual == 10 ? 0 : h),
+        SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: _visual == 10 ? 0 : h, visualSpeed: _visualSpeed,
+          reverseVisual: _reverseVisual, reduceMotion: _reduceMotion),
         Padding(padding: const EdgeInsets.fromLTRB(16, 1, 16, 14), child: Column(children: [
           Text(_activeTask.isEmpty ? 'ابدأ من الشيء الأهم' : _activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w800)),
-          if (_activeFirstStep.isNotEmpty) Padding(padding:const EdgeInsets.only(top:3),child:Text('الخطوة الآن: $_activeFirstStep',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11))),
-          if (_activeResumeNote.isNotEmpty && _state == 2) Padding(padding:const EdgeInsets.only(top:3),child:Text('للعودة: $_activeResumeNote',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11))),
-          const SizedBox(height: 3), Text(_state == 1 ? 'ثانية بعد ثانية، بخطوات ثابتة' : 'دقيقة واحدة تكفي لتبدأ', style: const TextStyle(color: muted, fontSize: 11)),
+            style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w800)),
+          if (_activeFirstStep.isNotEmpty) Padding(padding:const EdgeInsets.only(top:3),child:Text('الخطوة الآن: $_activeFirstStep',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:11))),
+          if (_activeResumeNote.isNotEmpty && _state == 2) Padding(padding:const EdgeInsets.only(top:3),child:Text('للعودة: $_activeResumeNote',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:11))),
+          const SizedBox(height: 3), Text(_state == 1 ? 'ثانية بعد ثانية، بخطوات ثابتة' : 'دقيقة واحدة تكفي لتبدأ', style: TextStyle(color: muted, fontSize: 11)),
         ])),
       ]));
   }
 
   Widget _expandedTimer() => Stack(fit: StackFit.expand, children: [
     SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1,
-      visual: _visual, shapeHeight: 0, expanded: true),
+      visual: _visual, shapeHeight: 0, expanded: true, visualSpeed: _visualSpeed,
+      reverseVisual: _reverseVisual, reduceMotion: _reduceMotion),
     const Positioned(top: 0, left: 0, right: 0, height: 120,
       child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
         begin: Alignment.topCenter, end: Alignment.bottomCenter,
@@ -791,13 +837,13 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       LayoutBuilder(builder:(context,constraints) {
         final compact = constraints.maxWidth < 380 ||
             MediaQuery.textScalerOf(context).scale(12) >= 18;
-        final title = const Text('مساحة تركيزك', maxLines:2, overflow:TextOverflow.ellipsis,
+        final title = Text('مساحة تركيزك', maxLines:2, overflow:TextOverflow.ellipsis,
           style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800));
         final status = Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),
           decoration:BoxDecoration(color:Colors.white.withAlpha(235),borderRadius:BorderRadius.circular(30)),
-          child:Text(_statusLabel,style:const TextStyle(color:Color(0xFF486339),fontSize:10,fontWeight:FontWeight.w700)));
+          child:Text(_statusLabel,style:TextStyle(color:Color(0xFF486339),fontSize:10,fontWeight:FontWeight.w700)));
         final back = IconButton(tooltip:'عودة',onPressed:()=>setState(()=>_fullScreen=false),
-          icon:const Icon(Icons.close_fullscreen_rounded,color:ink,size:20),visualDensity:VisualDensity.compact);
+          icon:Icon(Icons.close_fullscreen_rounded,color:ink,size:20),visualDensity:VisualDensity.compact);
         if (compact) {
           return Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,
             children:[Row(children:[Expanded(child:title),back]),
@@ -810,7 +856,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(color: Colors.white.withAlpha(235), borderRadius: BorderRadius.circular(18)),
         child: Text(_activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700))),
+          style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700))),
       Container(padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
         decoration: BoxDecoration(color: Colors.white.withAlpha(242), borderRadius: BorderRadius.circular(22),
           border: Border.all(color: const Color(0x33738478)),
@@ -826,13 +872,13 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
         width: double.infinity,
         child: FilledButton.icon(
           onPressed: _openSetup,
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('اضبط جلسة'),
+          icon: Icon(Icons.play_arrow_rounded),
+          label: Text('اضبط جلسة'),
           style: FilledButton.styleFrom(
             backgroundColor: mint,
             foregroundColor: ink,
             padding: const EdgeInsets.symmetric(vertical: 15),
-            textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            textStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
           ),
         ),
@@ -847,13 +893,13 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
         foregroundColor: ink,
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        textStyle: TextStyle(fontWeight: FontWeight.w800),
       ),
     );
     final finish = OutlinedButton.icon(
       onPressed: () => _invoke('end'),
-      icon: const Icon(Icons.stop_rounded),
-      label: const Text('إنهاء'),
+      icon: Icon(Icons.stop_rounded),
+      label: Text('إنهاء'),
       style: OutlinedButton.styleFrom(
         foregroundColor: ink,
         side: const BorderSide(color: Color(0x667F9291)),
@@ -875,7 +921,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     );
     if (_interruptionActive) return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       interrupt,const SizedBox(height:8),finish,
-      Align(alignment:AlignmentDirectional.centerStart,child:Text('مقاطعات مسجلة: $_interruptionCount',style:const TextStyle(color:muted,fontSize:11))),
+      Align(alignment:AlignmentDirectional.centerStart,child:Text('مقاطعات مسجلة: $_interruptionCount',style:TextStyle(color:muted,fontSize:11))),
     ]);
     return Column(mainAxisSize:MainAxisSize.min,children:[
       Row(children:[Expanded(child:pause), const SizedBox(width:10), Expanded(child:finish)]),
@@ -892,12 +938,12 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       body: _fullScreen ? _expandedTimer() : SafeArea(bottom: false, child: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 8), child: _header()),
         Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), children: [
-          const Text('خُذ وقتك، وابدأ بهدوء', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
-          const SizedBox(height: 4), const Text('مساحة بسيطة لعملٍ واحد في كل مرة', style: TextStyle(fontSize: 13, color: muted)),
+          Text('خُذ وقتك، وابدأ بهدوء', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
+          const SizedBox(height: 4), Text('مساحة بسيطة لعملٍ واحد في كل مرة', style: TextStyle(fontSize: 13, color: muted)),
           const SizedBox(height: 13), _timerPanel(MediaQuery.sizeOf(context).height),
           const SizedBox(height: 14), _flowPanel(), const SizedBox(height: 12),
           Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17)),
-            child: const Text('الأزرار في مساحة آمنة فوق شريط النظام', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12))),
+            child: Text('الأزرار في مساحة آمنة فوق شريط النظام', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12))),
         ])),
       ])),
       bottomNavigationBar: _fullScreen ? null : SafeArea(top: false, minimum: const EdgeInsets.only(bottom: 4),
@@ -920,25 +966,23 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
 }
 
 class SmoothTimerFace extends StatefulWidget {
-  const SmoothTimerFace({super.key, required this.leftMilliseconds, required this.totalMilliseconds, required this.running, required this.visual, required this.shapeHeight, this.expanded = false});
+  const SmoothTimerFace({super.key, required this.leftMilliseconds, required this.totalMilliseconds, required this.running, required this.visual, required this.shapeHeight, this.expanded = false, this.visualSpeed = 1, this.reverseVisual = false, this.reduceMotion = false});
   final int leftMilliseconds, totalMilliseconds; final bool running; final int visual; final double shapeHeight; final bool expanded;
+  final int visualSpeed; final bool reverseVisual, reduceMotion;
   @override State<SmoothTimerFace> createState() => _SmoothTimerFaceState();
 }
 class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProviderStateMixin {
-  late final AnimationController _frame; final Stopwatch _elapsed = Stopwatch(); late int _anchor;
-  @override void initState() { super.initState(); _anchor = math.max(0, widget.leftMilliseconds).toInt(); _frame = AnimationController(vsync: this, duration: const Duration(seconds: 1)); if (widget.running) { _elapsed.start(); _frame.repeat(); } }
-  @override void didUpdateWidget(covariant SmoothTimerFace old) {
-    super.didUpdateWidget(old);
-    if (widget.leftMilliseconds != old.leftMilliseconds || widget.running != old.running) {
-      _anchor = math.max(0, widget.leftMilliseconds).toInt(); _elapsed..stop()..reset();
-      if (widget.running) { _elapsed.start(); _frame.repeat(); } else { _frame..stop()..value = 0; }
-    }
-  }
+  late final AnimationController _frame; final Stopwatch _elapsed = Stopwatch(); late int _anchor; Timer? _reducedTicker;
+  void _startTicker() { _elapsed..stop()..reset()..start(); _reducedTicker?.cancel(); if(widget.reduceMotion){_frame.stop();_reducedTicker=Timer.periodic(const Duration(seconds:1),(_){if(mounted)setState((){});});}else{_frame.repeat();} }
+  void _stopTicker() { _reducedTicker?.cancel();_reducedTicker=null;_elapsed.stop();_frame..stop()..value=0; }
+  @override void initState() { super.initState(); _anchor=math.max(0,widget.leftMilliseconds).toInt();_frame=AnimationController(vsync:this,duration:const Duration(seconds:1));if(widget.running)_startTicker(); }
+  @override void didUpdateWidget(covariant SmoothTimerFace old) { super.didUpdateWidget(old); if(widget.leftMilliseconds!=old.leftMilliseconds||widget.running!=old.running||widget.reduceMotion!=old.reduceMotion){_anchor=math.max(0,widget.leftMilliseconds).toInt();if(widget.running)_startTicker();else _stopTicker();} }
   int get _remaining => widget.running ? remainingAt(_anchor, _elapsed.elapsedMilliseconds) : math.max(0, _anchor).toInt();
   @override Widget build(BuildContext context) => AnimatedBuilder(animation: _frame, builder: (context, child) {
     final left = _remaining, p = progressOf(widget.totalMilliseconds, left), time = clock(left);
+    final paintedProgress=visualProgressOf(p,widget.visualSpeed,widget.reverseVisual);
     final size = MediaQuery.sizeOf(context).width < 360 ? 34.0 : 42.0;
-    final art = CustomPaint(painter: TimerShapePainter(progress: p, style: widget.visual), child: const SizedBox.expand());
+    final art = CustomPaint(painter: TimerShapePainter(progress: paintedProgress, style: widget.visual), child: const SizedBox.expand());
     if (widget.expanded) {
       return Stack(fit: StackFit.expand, children: [art,
         Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -946,30 +990,30 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
             border: Border.all(color: const Color(0x40738478)),
             boxShadow: const [BoxShadow(color: Color(0x1A14202B), blurRadius: 24, offset: Offset(0, 8))]),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('الوقت المتبقي', style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700)),
+            Text('الوقت المتبقي', style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            AnimatedSwitcher(duration: const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
+            AnimatedSwitcher(duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
               style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1))),
           ]))),
       ]);
     }
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      const SizedBox(height: 4), const Text('الوقت المتبقي', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w600)),
-      const SizedBox(height: 1), AnimatedSwitcher(duration: const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
+      const SizedBox(height: 4), Text('الوقت المتبقي', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 1), AnimatedSwitcher(duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
         style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1))),
       const SizedBox(height: 5),
       SizedBox(height: widget.visual == 10 ? 0 : widget.shapeHeight, width: double.infinity, child: art),
     ]);
   });
-  @override void dispose() { _elapsed.stop(); _frame.dispose(); super.dispose(); }
+  @override void dispose() { _reducedTicker?.cancel();_elapsed.stop();_frame.dispose();super.dispose(); }
 }
 
 class TimerShapePainter extends CustomPainter {
   const TimerShapePainter({required this.progress, required this.style});
   final double progress; final int style;
-  static const green = Color(0xFF6FAE55), lime = Color(0xFFB6DE73), gold = Color(0xFFF4BE65), sky = Color(0xFFDCECF3);
   @override void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    final green=activePalette.accent,lime=activePalette.highlight,gold=activePalette.gold,sky=activePalette.sky;
     final p = progress.clamp(0.0, 1.0).toDouble(), w = size.width, h = size.height, c = Offset(w/2,h/2), full = Offset.zero & size;
     final bg = Paint()..shader = const LinearGradient(begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[Color(0xFFF9FBF6),Color(0xFFEDF3E8)]).createShader(full);
     final edge = Paint()..color=const Color(0x55748A68)..style=PaintingStyle.stroke..strokeWidth=1.5..isAntiAlias=true;
