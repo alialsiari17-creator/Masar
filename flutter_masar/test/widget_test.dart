@@ -228,7 +228,13 @@ testWidgets('Flow editor can add a task at 200% text scale on compact screen', (
   await tester.tap(find.text('إدارة'));
   await tester.pumpAndSettle();
   expect(find.text('خطة فلو اليومية'), findsOneWidget);
-  expect(tester.takeException(), isNull, reason: 'Flow editor at 200% text scale');
+  final flowEditorException = tester.takeException();
+if (flowEditorException is FlutterError) {
+  print('FLOW_EDITOR_OVERFLOW_DIAGNOSTIC_BEGIN');
+  print(flowEditorException.toStringDeep());
+  print('FLOW_EDITOR_OVERFLOW_DIAGNOSTIC_END');
+}
+expect(flowEditorException, isNull, reason: 'Flow editor at 200% text scale');
   final timeButtons = find.byType(OutlinedButton);
   expect(timeButtons, findsNWidgets(2));
   final startBounds = tester.getRect(timeButtons.at(0));
