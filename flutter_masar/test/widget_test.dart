@@ -33,6 +33,8 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'state') return Map<String, dynamic>.from(fakeState);
+      if (call.method == 'flowList') return '[]';
+      if (call.method == 'flowSave') return true;
       return null;
     });
   });
@@ -55,11 +57,29 @@ void main() {
   });
 
   test('timer options include a smooth candle and a smooth fill, without spiral or wave styles', () {
-    expect(shapeNames, hasLength(10));
+    expect(shapeNames, hasLength(4));
     expect(shapeNames, contains('الشمعة'));
     expect(shapeNames, contains('الامتلاء الناعم'));
+    expect(shapeNames, contains('الساعة الرملية'));
+    expect(shapeNames, contains('دائرة تتمدد من المركز'));
+    expect(shapeNames.any((name) => name.contains('الحلقات المتتابعة')), isFalse);
+    expect(shapeNames.any((name) => name.contains('نقاط المسار')), isFalse);
+    expect(shapeNames.any((name) => name.contains('النبض الدائري')), isFalse);
     expect(shapeNames.any((name) => name.contains('حلزوني')), isFalse);
     expect(shapeNames.any((name) => name.contains('متعرج')), isFalse);
+  });
+
+
+  test('Flow resolves adjacent boundaries and previous/current/next tasks', () {
+    const tasks=[FlowTask(title:'بداية اليوم',startMinute:480,endMinute:540),FlowTask(title:'تركيز',startMinute:540,endMinute:630),FlowTask(title:'استراحة',startMinute:630,endMinute:660)];
+    expect(resolveFlow(tasks,539).current?.title,'بداية اليوم');
+    final at=resolveFlow(tasks,540);expect(at.previous?.title,'بداية اليوم');expect(at.current?.title,'تركيز');expect(at.next?.title,'استراحة');
+    final after=resolveFlow(tasks,660);expect(after.current,isNull);expect(after.previous?.title,'استراحة');expect(after.next,isNull);
+  });
+  test('Flow rejects overlap and reversed intervals', () {
+    const ok=[FlowTask(title:'أ',startMinute:480,endMinute:540),FlowTask(title:'ب',startMinute:540,endMinute:600)];expect(validFlowTasks(ok),isTrue);
+    expect(validFlowTasks([ok[0],const FlowTask(title:'ج',startMinute:530,endMinute:570)]),isFalse);
+    expect(validFlowTasks([const FlowTask(title:'خطأ',startMinute:700,endMinute:690)]),isFalse);
   });
 
   testWidgets('Arabic home screen offers a new session', (tester) async {

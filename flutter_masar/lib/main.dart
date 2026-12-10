@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
@@ -11,16 +12,10 @@ const panelColor = Color(0xFF17252F);
 const mint = Color(0xFFB7F36B);
 const muted = Color(0xFF87949B);
 const shapeNames = <String>[
-  'الدائرة الدقيقة',
-  'الحلقات المتتابعة',
-  'نقاط المسار',
-  'حلقتان متداخلتان',
-  'مقياس الوقت',
+  'دائرة تتمدد من المركز',
   'الشمعة',
   'الامتلاء الناعم',
-  'القطاعات',
-  'النبض الدائري',
-  'الخطوط المتدرجة',
+  'الساعة الرملية',
 ];
 
 String clock(int milliseconds) {
@@ -40,6 +35,35 @@ double progressOf(int totalMilliseconds, int leftMilliseconds) {
       .clamp(0.0, 1.0)
       .toDouble();
 }
+
+
+class FlowTask {
+  const FlowTask({required this.title, required this.startMinute, required this.endMinute});
+  final String title; final int startMinute; final int endMinute;
+  Map<String, Object> toJson() => {'title': title, 'startMinute': startMinute, 'endMinute': endMinute};
+  factory FlowTask.fromJson(Map<String, dynamic> json) => FlowTask(
+    title: (json['title'] as String? ?? '').trim(),
+    startMinute: (json['startMinute'] as num? ?? 0).toInt(),
+    endMinute: (json['endMinute'] as num? ?? 0).toInt());
+}
+class FlowSnapshot {
+  const FlowSnapshot({this.previous, this.current, this.next});
+  final FlowTask? previous; final FlowTask? current; final FlowTask? next;
+}
+FlowSnapshot resolveFlow(List<FlowTask> tasks, int minuteOfDay) {
+  final ordered = [...tasks]..sort((a,b) => a.startMinute.compareTo(b.startMinute));
+  final i = ordered.indexWhere((t) => minuteOfDay >= t.startMinute && minuteOfDay < t.endMinute);
+  final prev = i >= 0 ? i-1 : ordered.lastIndexWhere((t) => t.endMinute <= minuteOfDay);
+  final next = i >= 0 ? (i+1 < ordered.length ? i+1 : -1) : ordered.indexWhere((t) => t.startMinute > minuteOfDay);
+  return FlowSnapshot(previous: prev >= 0 ? ordered[prev] : null, current: i >= 0 ? ordered[i] : null, next: next >= 0 ? ordered[next] : null);
+}
+bool validFlowTasks(List<FlowTask> tasks) {
+  final x=[...tasks]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
+  for(final t in x){if(t.title.trim().isEmpty||t.startMinute<0||t.startMinute>=1440||t.endMinute<=t.startMinute||t.endMinute>1440)return false;}
+  for(var i=1;i<x.length;i++){if(x[i-1].endMinute>x[i].startMinute)return false;}
+  return true;
+}
+String formatFlowMinute(int m) => '${(m~/60).toString().padLeft(2,'0')}:${(m%60).toString().padLeft(2,'0')}';
 
 void main() => runApp(const MasarApp());
 
@@ -83,6 +107,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _minutes = TextEditingController(text: '50');
   final _interval = TextEditingController(text: '0');
   Timer? _completionSync;
+  Timer? _flowTimer;
+  List<FlowTask> _flowTasks = [];
+  DateTime _flowNow = DateTime.now();
+  bool _fullScreen = false;
   bool _loaded = false;
   bool _syncing = false;
   bool _syncAgain = false;
@@ -100,11 +128,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_syncFromEngine());
+    unawaited(_loadFlowTasks());
+    _flowTimer=Timer.periodic(const Duration(seconds:1), (_) => _refreshFlow());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_syncFromEngine());
+    if (state == AppLifecycleState.resumed) { unawaited(_syncFromEngine()); _refreshFlow(); }
+  }
+
+
+  Future<void> _loadFlowTasks() async {
+    try {
+      final raw=await _bridge.invokeMethod<String>('flowList'); final decoded=jsonDecode(raw??'[]');
+      if(!mounted||decoded is! List)return;
+      final tasks=decoded.whereType<Map>().map((e)=>FlowTask.fromJson(Map<String,dynamic>.from(e))).toList();
+      if(validFlowTasks(tasks))setState(()=>_flowTasks=tasks);
+    } on PlatformException { if(mounted)_showMessage('تعذر تحميل مهام فلو المحفوظة'); }
+      on MissingPluginException { if(mounted)_showMessage('حدّث التطبيق لاستخدام فلو'); }
+      on FormatException { if(mounted)setState(()=>_flowTasks=[]); }
+  }
+  Future<void> _saveFlowTasks(List<FlowTask> tasks) async {
+    try {
+      await _bridge.invokeMethod<void>('flowSave',{'json':jsonEncode(tasks.map((t)=>t.toJson()).toList())});
+      if(mounted)setState(()=>_flowTasks=[...tasks]);
+    } on PlatformException { if(mounted)_showMessage('تعذر حفظ خطة فلو على هذا الجهاز'); }
+      on MissingPluginException { if(mounted)_showMessage('حدّث التطبيق لاستخدام فلو'); }
+  }
+  void _refreshFlow(){if(mounted)setState(()=>_flowNow=DateTime.now());}
+  Future<void> _openFlowEditor() async {
+    final controller=TextEditingController(); var start=TimeOfDay.now();
+    if(start.hour*60+start.minute>=1380)start=const TimeOfDay(hour:22,minute:0);
+    var end=TimeOfDay(hour:start.hour+1,minute:start.minute);
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,
+      builder:(sc)=>StatefulBuilder(builder:(sc,refresh)=>SafeArea(child:Container(
+        constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(sc).height*.88),
+        decoration:const BoxDecoration(color:Colors.white,borderRadius:BorderRadius.vertical(top:Radius.circular(28))),
+        child:SingleChildScrollView(padding:EdgeInsets.fromLTRB(20,18,20,20+MediaQuery.viewInsetsOf(sc).bottom),
+          child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            const Text('خطة فلو اليومية',textAlign:TextAlign.right,style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
+            const SizedBox(height:5),const Text('أضف مهامًا بوقت بداية ونهاية، من دون تداخل.',textAlign:TextAlign.right,style:TextStyle(color:muted,fontSize:13)),
+            const SizedBox(height:14),TextField(controller:controller,decoration:_inputDecoration('اسم المهمة',Icons.task_alt_rounded)),
+            Row(children:[
+              Expanded(child:OutlinedButton(onPressed:()async{final v=await showTimePicker(context:sc,initialTime:start);if(v!=null)refresh(()=>start=v);},child:Text('من ${formatFlowMinute(start.hour*60+start.minute)}'))),
+              const SizedBox(width:8),Expanded(child:OutlinedButton(onPressed:()async{final v=await showTimePicker(context:sc,initialTime:end);if(v!=null)refresh(()=>end=v);},child:Text('إلى ${formatFlowMinute(end.hour*60+end.minute)}'))),
+            ]),
+            FilledButton.icon(onPressed:()async{
+              final title=controller.text.trim();final task=FlowTask(title:title,startMinute:start.hour*60+start.minute,endMinute:end.hour*60+end.minute);
+              final updated=[..._flowTasks,task]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
+              if(title.isEmpty){_showMessage('اكتب اسم المهمة أولًا');return;}
+              if(!validFlowTasks(updated)){_showMessage('تحقق من الوقت: النهاية بعد البداية، ومن دون تداخل');return;}
+              await _saveFlowTasks(updated);controller.clear();if(sc.mounted)refresh((){});
+            },icon:const Icon(Icons.add_rounded),label:const Text('إضافة إلى فلو'),style:FilledButton.styleFrom(backgroundColor:ink,foregroundColor:Colors.white)),
+            if(_flowTasks.isEmpty)const Padding(padding:EdgeInsets.all(14),child:Text('لم تضف مهامًا لهذا اليوم بعد',textAlign:TextAlign.center,style:TextStyle(color:muted)))
+            else ..._flowTasks.asMap().entries.map((e)=>ListTile(contentPadding:EdgeInsets.zero,
+              title:Text(e.value.title,textAlign:TextAlign.right),subtitle:Text('${formatFlowMinute(e.value.startMinute)} – ${formatFlowMinute(e.value.endMinute)}',textAlign:TextAlign.right),
+              leading:IconButton(tooltip:'حذف المهمة',icon:const Icon(Icons.delete_outline_rounded),onPressed:()async{final list=[..._flowTasks]..removeAt(e.key);await _saveFlowTasks(list);if(sc.mounted)refresh((){});}))),
+            TextButton(onPressed:()=>Navigator.of(sc).pop(),child:const Text('تم')),
+          ]))))));
+    controller.dispose();
   }
 
   Future<void> _syncFromEngine() async {
@@ -125,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _total = nextTotal;
         _activeTask = data['task'] as String? ?? '';
         if (!_loaded) {
-          _visual = (data['visual'] as int? ?? 0).clamp(0, 9).toInt();
+          _visual = (data['visual'] as int? ?? 0).clamp(0, 3).toInt();
           _sound = (data['sound'] as int? ?? 0).clamp(0, 2).toInt();
           _tick = data['tick'] as bool? ?? false;
           _focus = data['focus'] as bool? ?? false;
@@ -397,6 +479,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF7D9C68), width: 1.5)),
       );
 
+  Widget _flowPanel() {
+    final s=resolveFlow(_flowTasks,_flowNow.hour*60+_flowNow.minute);
+    Widget slot(String label,FlowTask? task,{bool active=false})=>Container(constraints:const BoxConstraints(minHeight:92),padding:const EdgeInsets.symmetric(horizontal:7,vertical:10),
+      decoration:BoxDecoration(color:active?const Color(0xFF172B33):Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:active?mint:const Color(0xFFE6EBE5),width:active?1.5:1)),
+      child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(label,textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:active?mint:muted,fontWeight:FontWeight.w700)),const SizedBox(height:5),
+        Text(task?.title??'—',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(fontSize:active?12:11,color:active?Colors.white:ink,fontWeight:FontWeight.w700,height:1.25)),
+        if(task!=null)...[const SizedBox(height:4),Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',style:TextStyle(fontSize:9,color:active?const Color(0xFFD1DDD5):muted))]]));
+    return Container(padding:const EdgeInsets.fromLTRB(13,13,13,14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(23)),child:Column(children:[
+      Row(children:[const Expanded(child:Text('فلو | خطة اليوم',style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800))),TextButton.icon(onPressed:_openFlowEditor,icon:const Icon(Icons.edit_calendar_rounded,size:17),label:const Text('إدارة'))]),
+      Row(children:[Expanded(child:slot('السابقة',s.previous)),const SizedBox(width:5),Expanded(child:slot('الحالية',s.current,active:true)),const SizedBox(width:5),Expanded(child:slot('التالية',s.next))]),
+      const SizedBox(height:7),Text(_flowTasks.isEmpty?'أضف مهام اليوم لتنتقل بينها تلقائيًا حسب الوقت':'تتغير المهمة الحالية تلقائيًا مع وقت الجهاز',textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11))]));
+  }
+
   String get _statusLabel => switch (_state) {
         1 => 'جلسة جارية',
         2 => 'متوقفة مؤقتًا',
@@ -420,6 +515,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
     if (choice == 'pause') await _invoke('pause');
     return choice == 'pause' || choice == 'exit';
+  }
+
+  Future<void> _confirmAndLeave() async {
+    final leave = await _handleBack();
+    if (leave && mounted) {
+      setState(() => _focus = false);
+      await _saveSettings();
+      if (mounted) Navigator.of(context).pop();
+    }
   }
 
   Widget _header() => Row(
@@ -453,64 +557,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       );
 
-  Widget _timerPanel() => Container(
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
-        decoration: BoxDecoration(
-          color: panelColor,
-          borderRadius: BorderRadius.circular(30),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF182630), Color(0xFF20353A)],
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-          ),
-          boxShadow: const [
-            BoxShadow(color: Color(0x19202E2A), blurRadius: 26, offset: Offset(0, 12)),
-          ],
-        ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text('مساحة تركيزك', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                  decoration: BoxDecoration(color: const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(30)),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(width: 7, height: 7, decoration: const BoxDecoration(color: mint, shape: BoxShape.circle)),
-                      const SizedBox(width: 7),
-                      Text(_statusLabel, style: const TextStyle(color: Color(0xFFE4EBDD), fontSize: 11, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            SmoothTimerFace(
-              leftMilliseconds: _left,
-              totalMilliseconds: _total,
-              running: _state == 1,
-              visual: _visual,
-            ),
-            Text(
-              _activeTask.isEmpty ? 'ابدأ من الشيء الأهم' : _activeTask,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _state == 1 ? 'ثانية بعد ثانية، بخطوات ثابتة' : 'دقيقة واحدة تكفي لتبدأ',
-              style: const TextStyle(color: Color(0xFFB9C5C2), fontSize: 12),
-            ),
-            const SizedBox(height: 20),
-            _controls(),
-          ],
-        ),
-      );
+  Widget _timerPanel(double screenHeight) {
+    final h=(screenHeight*(_fullScreen ? .62 : .53)).clamp(230.0,_fullScreen?560.0:470.0).toDouble();
+    return Container(padding:const EdgeInsets.fromLTRB(16,14,16,18),decoration:BoxDecoration(
+      borderRadius:BorderRadius.circular(30),gradient:const LinearGradient(colors:[Color(0xFF10212B),Color(0xFF1D363B),Color(0xFF17302F)],begin:Alignment.topRight,end:Alignment.bottomLeft),
+      boxShadow:const [BoxShadow(color:Color(0x1C14202B),blurRadius:24,offset:Offset(0,10))]),
+      child:Column(children:[
+        Row(children:[const Expanded(child:Text('مساحة تركيزك',style:TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w700))),
+          Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:const Color(0x22FFFFFF),borderRadius:BorderRadius.circular(30)),
+            child:Row(mainAxisSize:MainAxisSize.min,children:[Container(width:7,height:7,decoration:const BoxDecoration(color:mint,shape:BoxShape.circle)),const SizedBox(width:6),Text(_statusLabel,style:const TextStyle(color:Color(0xFFE4EBDD),fontSize:10))])),
+          IconButton(tooltip:_fullScreen?'عودة':'تكبير الشكل',onPressed:()=>setState(()=>_fullScreen=!_fullScreen),icon:Icon(_fullScreen?Icons.close_fullscreen_rounded:Icons.open_in_full_rounded,color:Colors.white,size:21),visualDensity:VisualDensity.compact)]),
+        const SizedBox(height:6),SmoothTimerFace(leftMilliseconds:_left,totalMilliseconds:_total,running:_state==1,visual:_visual,shapeHeight:h),
+        const SizedBox(height:4),Text(_activeTask.isEmpty?'ابدأ من الشيء الأهم':_activeTask,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w700)),
+        const SizedBox(height:4),Text(_state==1?'ثانية بعد ثانية، بخطوات ثابتة':'دقيقة واحدة تكفي لتبدأ',style:const TextStyle(color:Color(0xFFB9C5C2),fontSize:12)),
+      ]));
+  }
 
   Widget _controls() {
     if (_state == 0 || _state == 3) {
@@ -553,7 +614,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             icon: const Icon(Icons.stop_rounded),
             label: const Text('إنهاء'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
+              foregroundColor: ink,
               side: const BorderSide(color: Color(0x667F9291)),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -565,42 +626,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => WillPopScope(
-        onWillPop: _handleBack,
-        child: Scaffold(
-          body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 26),
-              children: [
-                _header(),
-                const SizedBox(height: 20),
-                const Text('خُذ وقتك، وابدأ بهدوء', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
-                const SizedBox(height: 5),
-                const Text('مساحة بسيطة لعملٍ واحد في كل مرة', style: TextStyle(fontSize: 13, color: muted)),
-                const SizedBox(height: 18),
-                _timerPanel(),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.auto_awesome_rounded, size: 18, color: Color(0xFF748D66)),
-                      SizedBox(width: 10),
-                      Expanded(child: Text('يتابع المؤقت الوقت الفعلي ويُحدّث الحلقة بسلاسة', style: TextStyle(color: Color(0xFF627068), fontSize: 12))),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => PopScope(canPop:!_focus||_state!=1,onPopInvokedWithResult:(didPop,result){if(!didPop)unawaited(_confirmAndLeave());},child:Scaffold(
+    body:SafeArea(child:Column(children:[Padding(padding:const EdgeInsets.fromLTRB(18,4,18,8),child:_header()),Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(18,0,18,18),children:[
+      if(!_fullScreen)...[const Text('خُذ وقتك، وابدأ بهدوء',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),const SizedBox(height:4),const Text('مساحة بسيطة لعملٍ واحد في كل مرة',style:TextStyle(fontSize:13,color:muted)),const SizedBox(height:13)],
+      _timerPanel(MediaQuery.sizeOf(context).height),if(!_fullScreen)...[const SizedBox(height:14),_flowPanel(),const SizedBox(height:12),Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17)),child:const Text('الأزرار في مساحة آمنة فوق شريط النظام',textAlign:TextAlign.center,style:TextStyle(color:muted,fontSize:12)))]
+    ]))])),bottomNavigationBar:SafeArea(top:false,minimum:const EdgeInsets.only(bottom:4),child:Container(padding:const EdgeInsets.fromLTRB(18,8,18,10),color:canvasColor,child:_controls()))));
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _completionSync?.cancel();
+    _flowTimer?.cancel();
     _task.dispose();
     _minutes.dispose();
     _interval.dispose();
@@ -609,259 +645,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 }
 
 class SmoothTimerFace extends StatefulWidget {
-  const SmoothTimerFace({
-    super.key,
-    required this.leftMilliseconds,
-    required this.totalMilliseconds,
-    required this.running,
-    required this.visual,
-  });
-
-  final int leftMilliseconds;
-  final int totalMilliseconds;
-  final bool running;
-  final int visual;
-
-  @override
-  State<SmoothTimerFace> createState() => _SmoothTimerFaceState();
+  const SmoothTimerFace({super.key,required this.leftMilliseconds,required this.totalMilliseconds,required this.running,required this.visual,required this.shapeHeight});
+  final int leftMilliseconds,totalMilliseconds;final bool running;final int visual;final double shapeHeight;
+  @override State<SmoothTimerFace> createState()=>_SmoothTimerFaceState();
 }
-
 class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProviderStateMixin {
-  late final AnimationController _frame;
-  final Stopwatch _elapsed = Stopwatch();
-  late int _anchor;
-
-  @override
-  void initState() {
-    super.initState();
-    _anchor = math.max(0, widget.leftMilliseconds).toInt();
-    _frame = AnimationController(vsync: this, duration: const Duration(seconds: 1));
-    if (widget.running) {
-      _elapsed.start();
-      _frame.repeat();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant SmoothTimerFace oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.leftMilliseconds != oldWidget.leftMilliseconds || widget.running != oldWidget.running) {
-      _anchor = math.max(0, widget.leftMilliseconds).toInt();
-      _elapsed
-        ..stop()
-        ..reset();
-      if (widget.running) {
-        _elapsed.start();
-        _frame.repeat();
-      } else {
-        _frame
-          ..stop()
-          ..value = 0;
-      }
-    }
-  }
-
-  int get _remaining => widget.running
-      ? remainingAt(_anchor, _elapsed.elapsedMilliseconds)
-      : math.max(0, _anchor).toInt();
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 250,
-        child: AnimatedBuilder(
-          animation: _frame,
-          builder: (context, child) {
-            final left = _remaining;
-            final progress = progressOf(widget.totalMilliseconds, left);
-            final time = clock(left);
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: TimerShapePainter(progress: progress, style: widget.visual),
-                  ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('الوقت المتبقي', style: TextStyle(color: Color(0xFFB8C5C2), fontSize: 12)),
-                    const SizedBox(height: 9),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 260),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(begin: const Offset(0, .22), end: Offset.zero).animate(animation),
-                          child: child,
-                        ),
-                      ),
-                      child: Text(
-                        time,
-                        key: ValueKey<String>(time),
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 40,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.running ? 'جلسة نشطة' : 'جاهز عندما تكون أنت',
-                      style: const TextStyle(color: Color(0xFFB8C5C2), fontSize: 11),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
-      );
-
-  @override
-  void dispose() {
-    _elapsed.stop();
-    _frame.dispose();
-    super.dispose();
-  }
+  late final AnimationController _frame;final Stopwatch _elapsed=Stopwatch();late int _anchor;
+  @override void initState(){super.initState();_anchor=math.max(0,widget.leftMilliseconds).toInt();_frame=AnimationController(vsync:this,duration:const Duration(seconds:1));if(widget.running){_elapsed.start();_frame.repeat();}}
+  @override void didUpdateWidget(covariant SmoothTimerFace old){super.didUpdateWidget(old);if(widget.leftMilliseconds!=old.leftMilliseconds||widget.running!=old.running){_anchor=math.max(0,widget.leftMilliseconds).toInt();_elapsed..stop()..reset();if(widget.running){_elapsed.start();_frame.repeat();}else{_frame..stop()..value=0;}}}
+  int get _remaining=>widget.running?remainingAt(_anchor,_elapsed.elapsedMilliseconds):math.max(0,_anchor).toInt();
+  @override Widget build(BuildContext context)=>SizedBox(height:widget.shapeHeight+100,child:AnimatedBuilder(animation:_frame,builder:(context,child){final left=_remaining;final p=progressOf(widget.totalMilliseconds,left);final time=clock(left);return Column(children:[
+    const Text('الوقت المتبقي',style:TextStyle(color:Color(0xFFB8C5C2),fontSize:11)),const SizedBox(height:3),
+    AnimatedSwitcher(duration:const Duration(milliseconds:180),child:Text(time,key:ValueKey<String>(time),textDirection:TextDirection.ltr,style:TextStyle(color:Colors.white,fontSize:MediaQuery.sizeOf(context).width<360?34:40,fontWeight:FontWeight.w700,fontFeatures:const[FontFeature.tabularFigures()],letterSpacing:1.2))),
+    const SizedBox(height:7),SizedBox(height:widget.shapeHeight,width:double.infinity,child:CustomPaint(painter:TimerShapePainter(progress:p,style:widget.visual)))]);}));
+  @override void dispose(){_elapsed.stop();_frame.dispose();super.dispose();}
 }
-
 class TimerShapePainter extends CustomPainter {
-  const TimerShapePainter({required this.progress, required this.style});
-
-  final double progress;
-  final int style;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width * .34, size.height * .37).toDouble();
-    final p = progress.clamp(0.0, 1.0).toDouble();
-    final track = Paint()
-      ..color = const Color(0x3EFFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final active = Paint()
-      ..color = mint
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    void drawArc(double r, double fraction, double width) {
-      final rect = Rect.fromCircle(center: center, radius: r);
-      track.strokeWidth = width;
-      active.strokeWidth = width;
-      canvas.drawCircle(center, r, track);
-      if (fraction > 0) canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * fraction, false, active);
-    }
-
-    switch (style.clamp(0, 9)) {
-      case 0:
-        drawArc(radius, p, 7);
-        break;
-      case 1:
-        drawArc(radius, p, 4);
-        drawArc(radius * .77, 1 - p, 3);
-        break;
-      case 2:
-        for (int i = 0; i < 48; i++) {
-          final angle = -math.pi / 2 + math.pi * 2 * i / 48;
-          final dot = center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
-          canvas.drawCircle(dot, 2.1, Paint()..color = i / 48 < p ? mint : const Color(0x66FFFFFF));
-        }
-        break;
-      case 3:
-        drawArc(radius, p, 5);
-        drawArc(radius * .74, p, 4);
-        drawArc(radius * .48, p, 3);
-        break;
-      case 4:
-        for (int i = 0; i < 60; i++) {
-          final angle = -math.pi / 2 + math.pi * 2 * i / 60;
-          final major = i % 5 == 0;
-          final inner = radius * (major ? .82 : .89);
-          final outer = radius * .98;
-          final start = center + Offset(math.cos(angle) * inner, math.sin(angle) * inner);
-          final end = center + Offset(math.cos(angle) * outer, math.sin(angle) * outer);
-          canvas.drawLine(start, end, Paint()
-            ..color = i / 60 < p ? mint : const Color(0x66FFFFFF)
-            ..strokeWidth = major ? 2.2 : 1.2
-            ..strokeCap = StrokeCap.round);
-        }
-        drawArc(radius * .72, p, 3);
-        break;
-      case 5:
-        final body = RRect.fromRectAndRadius(
-          Rect.fromCenter(center: center, width: radius * .62, height: radius * 1.45),
-          const Radius.circular(15),
-        );
-        canvas.drawRRect(body, Paint()
-          ..color = const Color(0x66FFFFFF)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
-        canvas.save();
-        canvas.clipRRect(body);
-        final fillHeight = body.height * p;
-        canvas.drawRect(Rect.fromLTWH(body.left, body.bottom - fillHeight, body.width, fillHeight), Paint()..color = mint.withOpacity(.78));
-        canvas.restore();
-        final flame = Path()
-          ..moveTo(center.dx, body.top - radius * .28)
-          ..cubicTo(center.dx + radius * .19, body.top - radius * .08, center.dx + radius * .1, body.top + radius * .03, center.dx, body.top + radius * .04)
-          ..cubicTo(center.dx - radius * .12, body.top + radius * .01, center.dx - radius * .19, body.top - radius * .09, center.dx, body.top - radius * .28)
-          ..close();
-        canvas.drawPath(flame, Paint()..color = const Color(0xFFFFC66D));
-        break;
-      case 6:
-        final circle = Rect.fromCircle(center: center, radius: radius * .78);
-        canvas.drawCircle(center, radius * .78, Paint()..color = const Color(0x1FFFFFFF));
-        canvas.save();
-        canvas.clipPath(Path()..addOval(circle));
-        final height = circle.height * p;
-        canvas.drawRect(Rect.fromLTWH(circle.left, circle.bottom - height, circle.width, height), Paint()..color = mint.withOpacity(.82));
-        canvas.restore();
-        canvas.drawCircle(center, radius * .78, Paint()
-          ..color = const Color(0x7EFFFFFF)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
-        break;
-      case 7:
-        for (int i = 0; i < 24; i++) {
-          final angle = -math.pi / 2 + math.pi * 2 * i / 24;
-          final start = center + Offset(math.cos(angle) * radius * .88, math.sin(angle) * radius * .88);
-          final end = center + Offset(math.cos(angle) * radius * 1.02, math.sin(angle) * radius * 1.02);
-          canvas.drawLine(start, end, Paint()
-            ..color = i / 24 < p ? mint : const Color(0x55FFFFFF)
-            ..strokeWidth = 2.8
-            ..strokeCap = StrokeCap.round);
-        }
-        break;
-      case 8:
-        drawArc(radius, p, 6);
-        drawArc(radius * .62, p, 4);
-        drawArc(radius * .27, p, 3);
-        canvas.drawCircle(center, radius * .08, Paint()..color = mint.withOpacity(.8));
-        break;
-      case 9:
-        for (int i = 0; i < 20; i++) {
-          final angle = -math.pi / 2 + math.pi * 2 * i / 20;
-          final direction = Offset(math.cos(angle), math.sin(angle));
-          final inner = center + direction * (radius * .74);
-          final outer = center + direction * (radius * (i % 2 == 0 ? .96 : .88));
-          canvas.drawLine(inner, outer, Paint()
-            ..color = i / 20 < p ? mint : const Color(0x66FFFFFF)
-            ..strokeWidth = i % 2 == 0 ? 3 : 2
-            ..strokeCap = StrokeCap.round);
-        }
-        break;
+  const TimerShapePainter({required this.progress,required this.style});final double progress;final int style;
+  @override void paint(Canvas canvas,Size size){final c=Offset(size.width/2,size.height/2);final r=math.min(size.width*.46,size.height*.46).toDouble();final p=progress.clamp(0.0,1.0).toDouble();final line=Paint()..color=const Color(0xA8DDE8DF)..style=PaintingStyle.stroke..strokeWidth=2.2..isAntiAlias=true;
+    switch(style.clamp(0,3)){
+      case 0: final rr=r*(.16+.84*p);final paint=Paint()..isAntiAlias=true..shader=const RadialGradient(colors:[Color(0xFFE4FFB2),Color(0xFFB7F36B),Color(0xFF75B86E)],stops:[0,.68,1]).createShader(Rect.fromCircle(center:c,radius:rr));canvas.drawCircle(c,rr,paint);break;
+      case 1: final body=RRect.fromRectAndRadius(Rect.fromCenter(center:c,width:r*.78,height:r*1.55),Radius.circular(r*.12));canvas.drawRRect(body,Paint()..color=const Color(0x18FFFFFF));final remaining=1-p,hh=body.height*remaining,top=body.bottom-hh;canvas.save();canvas.clipRRect(body);if(hh>0){final wax=Rect.fromLTRB(body.left,top,body.right,body.bottom);canvas.drawRect(wax,Paint()..shader=const LinearGradient(colors:[Color(0xFFD8FF9E),Color(0xFF9FE36B),Color(0xFF6FB976)]).createShader(wax));}canvas.restore();canvas.drawRRect(body,line);if(remaining>.015){final fy=top-r*.11;final flame=Path()..moveTo(c.dx,fy-r*.19)..cubicTo(c.dx+r*.17,fy-r*.02,c.dx+r*.1,fy+r*.12,c.dx,fy+r*.13)..cubicTo(c.dx-r*.12,fy+r*.10,c.dx-r*.17,fy-r*.02,c.dx,fy-r*.19)..close();canvas.drawPath(flame,Paint()..color=const Color(0xFFFFC66D));}break;
+      case 2: final rr=r*.88,rect=Rect.fromCircle(center:c,radius:rr);canvas.drawCircle(c,rr,Paint()..color=const Color(0x18FFFFFF));canvas.save();canvas.clipPath(Path()..addOval(rect));final h=rect.height*p;if(h>0){final liquid=Rect.fromLTWH(rect.left,rect.bottom-h,rect.width,h);canvas.drawRect(liquid,Paint()..shader=const LinearGradient(colors:[Color(0xFFD9FFA1),Color(0xFF8CDB80)]).createShader(liquid));}canvas.restore();canvas.drawCircle(c,rr,line);break;
+      case 3: final w=r*.72,h=r*1.62,t=c.dy-h/2,b=c.dy+h/2,l=c.dx-w/2,rt=c.dx+w/2;final hour=Path()..moveTo(l,t)..lineTo(rt,t)..cubicTo(rt,t+h*.24,c.dx+w*.12,c.dy-h*.10,c.dx,c.dy)..cubicTo(c.dx-w*.12,c.dy+h*.10,l,b-h*.24,l,b)..lineTo(rt,b)..cubicTo(rt,b-h*.24,c.dx+w*.12,c.dy+h*.10,c.dx,c.dy)..cubicTo(c.dx-w*.12,c.dy-h*.10,l,t+h*.24,l,t)..close();canvas.save();canvas.clipPath(hour);final depth=h*.5*(1-p);if(depth>0){final half=w*.5*(1-p),y=t+depth;final sand=Path()..moveTo(l,t)..lineTo(rt,t)..lineTo(c.dx+half,y)..lineTo(c.dx-half,y)..close();canvas.drawPath(sand,Paint()..color=mint.withOpacity(.86));}if(p>0){final half=w*.5*p,y=b-h*.5*p;final sand=Path()..moveTo(l,b)..lineTo(rt,b)..lineTo(c.dx+half,y)..lineTo(c.dx-half,y)..close();canvas.drawPath(sand,Paint()..color=const Color(0xFFFFC66D));if(p<.985)canvas.drawRect(Rect.fromCenter(center:c,width:2.2,height:r*.17),Paint()..color=const Color(0xFFFFE39C));}canvas.restore();canvas.drawPath(hour,line);break;
     }
   }
-
-  @override
-  bool shouldRepaint(covariant TimerShapePainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.style != style;
+  @override bool shouldRepaint(covariant TimerShapePainter old)=>old.progress!=progress||old.style!=style;
 }
