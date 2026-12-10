@@ -264,7 +264,8 @@ expect(tester.renderObject<RenderParagraph>(statusText).didExceedMaxLines, isFal
   await tester.tap(find.text('إضافة إلى فلو'));
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: 'add a Flow task at 200% text scale');
-  expect(find.text('اختبار عملي'), findsOneWidget);
+  expect(find.text('اختبار عملي'), findsNWidgets(2));
+expect(find.text('اختبار عملي').hitTestable(), findsNWidgets(2), reason: 'both the editor and home plan panel should expose the newly added task');
   await tester.pumpWidget(const SizedBox.shrink());
   tester.view.resetPhysicalSize();
   tester.view.resetDevicePixelRatio();
