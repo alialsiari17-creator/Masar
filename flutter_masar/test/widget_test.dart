@@ -92,6 +92,43 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('timer artwork is large, digits stay separate, and cancel controls clear the system navigation area', (tester) async {
+    for (final size in const [Size(320, 568), Size(360, 800), Size(411, 915)]) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+      fakeState = {
+        'state': 1,
+        'left': 61000,
+        'total': 3000000,
+        'task': 'قراءة',
+        'visual': 1,
+        'sound': 0,
+        'tick': false,
+        'focus': false,
+        'interval': 0,
+      };
+      await tester.pumpWidget(const MasarApp());
+      await tester.pump(const Duration(milliseconds: 60));
+      final art = find.byWidgetPredicate((widget) =>
+          widget is CustomPaint && widget.painter is TimerShapePainter);
+      expect(art, findsOneWidget);
+      final artRect = tester.getRect(art);
+      expect(artRect.height, greaterThanOrEqualTo(size.height * .50));
+      expect(artRect.width, greaterThanOrEqualTo(size.width * .75));
+      expect(tester.getRect(find.text('الوقت المتبقي')).bottom,
+          lessThan(artRect.top));
+      expect(find.text('إنهاء'), findsOneWidget);
+      expect(tester.getRect(find.text('إنهاء')).bottom,
+          lessThan(size.height - 24));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    tester.view.resetViewPadding();
+  });
+
   testWidgets('active session exposes pause, resume, and finish state correctly', (tester) async {
     fakeState = {
       'state': 1,
