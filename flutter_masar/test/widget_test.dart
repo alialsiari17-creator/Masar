@@ -193,6 +193,9 @@ testWidgets('expanded timer keeps controls safe at 200% text scale on compact sc
     'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
   await tester.pumpWidget(const MasarApp());
   await tester.pump(const Duration(milliseconds: 60));
+  await tester.scrollUntilVisible(find.byTooltip('عرض كامل'), 120,
+      scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('عرض كامل'));
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: 'expanded screen at 200% text scale');
@@ -217,6 +220,9 @@ testWidgets('Flow editor can add a task at 200% text scale on compact screen', (
   expect(tester.takeException(), isNull, reason: 'home screen at 200% text scale');
   await tester.scrollUntilVisible(find.text('فلو | خطة اليوم'), 120,
     scrollable: find.byType(Scrollable).first);
+  await tester.ensureVisible(find.text('إدارة'));
+  await tester.pumpAndSettle();
+  expect(tester.getRect(find.text('إدارة')).bottom, lessThanOrEqualTo(568));
   await tester.tap(find.text('إدارة'));
   await tester.pumpAndSettle();
   expect(find.text('خطة فلو اليومية'), findsOneWidget);

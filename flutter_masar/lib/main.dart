@@ -480,16 +480,57 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       );
 
   Widget _flowPanel() {
-    final s=resolveFlow(_flowTasks,_flowNow.hour*60+_flowNow.minute);
-    Widget slot(String label,FlowTask? task,{bool active=false})=>Container(constraints:const BoxConstraints(minHeight:92),padding:const EdgeInsets.symmetric(horizontal:7,vertical:10),
-      decoration:BoxDecoration(color:active?const Color(0xFFEAF4DC):Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:active?const Color(0xFF78A45C):const Color(0xFFE6EBE5),width:active?1.5:1)),
-      child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(label,textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:active?const Color(0xFF557D3A):muted,fontWeight:FontWeight.w700)),const SizedBox(height:5),
-        Text(task?.title??'—',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:TextStyle(fontSize:active?12:11,color:ink,fontWeight:FontWeight.w700,height:1.25)),
-        if(task!=null)...[const SizedBox(height:4),Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',style:TextStyle(fontSize:9,color:active?const Color(0xFF65745F):muted))]]));
-    return Container(padding:const EdgeInsets.fromLTRB(13,13,13,14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(23)),child:Column(children:[
-      Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,spacing:8,runSpacing:0,children:[const Text('فلو | خطة اليوم',style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800)),TextButton.icon(onPressed:_openFlowEditor,icon:const Icon(Icons.edit_calendar_rounded,size:17),label:const Text('إدارة'))]),
-      Row(children:[Expanded(child:slot('السابقة',s.previous)),const SizedBox(width:5),Expanded(child:slot('الحالية',s.current,active:true)),const SizedBox(width:5),Expanded(child:slot('التالية',s.next))]),
-      const SizedBox(height:7),Text(_flowTasks.isEmpty?'أضف مهام اليوم لتنتقل بينها تلقائيًا حسب الوقت':'تتغير المهمة الحالية تلقائيًا مع وقت الجهاز',textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11))]));
+    final s = resolveFlow(_flowTasks, _flowNow.hour * 60 + _flowNow.minute);
+    final stackedSlots = MediaQuery.sizeOf(context).width < 380 ||
+        MediaQuery.textScalerOf(context).scale(12) >= 18;
+    Widget slot(String label, FlowTask? task, {bool active = false}) => Container(
+      constraints: const BoxConstraints(minHeight: 92),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
+      decoration: BoxDecoration(
+        color: active ? const Color(0xFFEAF4DC) : Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(
+          color: active ? const Color(0xFF78A45C) : const Color(0xFFE6EBE5),
+          width: active ? 1.5 : 1,
+        ),
+      ),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(label, textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 10, color: active ? const Color(0xFF557D3A) : muted, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 5),
+        Text(task?.title ?? '—', maxLines: 2, overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: active ? 12 : 11, color: ink, fontWeight: FontWeight.w700, height: 1.25)),
+        if (task != null) ...[
+          const SizedBox(height: 4),
+          Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',
+            style: TextStyle(fontSize: 9, color: active ? const Color(0xFF65745F) : muted)),
+        ],
+      ]),
+    );
+    final previous = slot('السابقة', s.previous);
+    final current = slot('الحالية', s.current, active: true);
+    final next = slot('التالية', s.next);
+    final slots = stackedSlots
+        ? Column(children: [previous, const SizedBox(height: 6), current, const SizedBox(height: 6), next])
+        : Row(children: [Expanded(child: previous), const SizedBox(width: 5),
+            Expanded(child: current), const SizedBox(width: 5), Expanded(child: next)]);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(13, 13, 13, 14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(23)),
+      child: Column(children: [
+        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8, runSpacing: 0, children: [
+            const Text('فلو | خطة اليوم', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800)),
+            TextButton.icon(onPressed: _openFlowEditor, icon: const Icon(Icons.edit_calendar_rounded, size: 17),
+              label: const Text('إدارة')),
+          ]),
+        slots,
+        const SizedBox(height: 7),
+        Text(_flowTasks.isEmpty ? 'أضف مهام اليوم لتنتقل بينها تلقائيًا حسب الوقت' : 'تتغير المهمة الحالية تلقائيًا مع وقت الجهاز',
+          textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 11)),
+      ]),
+    );
   }
 
   String get _statusLabel => switch (_state) {
