@@ -429,7 +429,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           TextField(controller: _interval, keyboardType: TextInputType.number,
             decoration: _inputDecoration('التذكير بالدقائق', Icons.notifications_active_outlined).copyWith(helperText: 'صفر لإيقافه'), onSubmitted: (_) => _saveSettings()),
           const SizedBox(height: 10),
-          DropdownButtonFormField<int>(value: _sound, decoration: _inputDecoration('نغمة التذكير', Icons.graphic_eq_rounded),
+          DropdownButtonFormField<int>(value: _sound, isExpanded: true, decoration: _inputDecoration('نغمة التذكير', Icons.graphic_eq_rounded),
             items: const [DropdownMenuItem(value: 0, child: Text('صفير قصير')), DropdownMenuItem(value: 1, child: Text('جرس')), DropdownMenuItem(value: 2, child: Text('نغمة رقمية'))],
             onChanged: (value) { if (value != null) { updateSheet(() => _sound = value); unawaited(_saveSettings()); } }),
           const SizedBox(height: 14),

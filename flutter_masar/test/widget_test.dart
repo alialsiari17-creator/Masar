@@ -165,7 +165,18 @@ expect(prefsException, isNull, reason: 'preferences sheet layout at 200% text sc
         expect(tester.getSemantics(option).hasFlag(SemanticsFlag.isSelected), isTrue, reason: shapeNames[i]);
         expect(tester.takeException(), isNull, reason: shapeNames[i]);
       }
-      semantics.dispose();
+      final soundPicker = find.byWidgetPredicate((w) => w is DropdownButtonFormField<int>);
+expect(soundPicker, findsOneWidget);
+await tester.ensureVisible(soundPicker);
+await tester.pumpAndSettle();
+expect(tester.widget<DropdownButtonFormField<int>>(soundPicker).isExpanded, isTrue);
+await tester.tap(soundPicker);
+await tester.pumpAndSettle();
+expect(tester.takeException(), isNull, reason: 'sound menu at 200% text scale');
+await tester.tap(find.text('جرس').last);
+await tester.pumpAndSettle();
+expect(tester.takeException(), isNull, reason: 'sound selection at 200% text scale');
+semantics.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
