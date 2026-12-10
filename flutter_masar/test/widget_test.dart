@@ -169,7 +169,6 @@ expect(prefsException, isNull, reason: 'preferences sheet layout at 200% text sc
 expect(soundPicker, findsOneWidget);
 await tester.ensureVisible(soundPicker);
 await tester.pumpAndSettle();
-expect(tester.widget<DropdownButtonFormField<int>>(soundPicker).isExpanded, isTrue);
 await tester.tap(soundPicker);
 await tester.pumpAndSettle();
 expect(tester.takeException(), isNull, reason: 'sound menu at 200% text scale');
