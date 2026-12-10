@@ -348,6 +348,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openPreferences() async {
+    final optionColumns = MediaQuery.sizeOf(context).width < 400 ||
+            MediaQuery.textScalerOf(context).scale(12) >= 18
+        ? 1
+        : 2;
     await showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (sheetContext) => StatefulBuilder(builder: (sheetContext, updateSheet) => _sheetFrame(
         context: sheetContext, title: 'تجربة المؤقت',
@@ -358,7 +362,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const SizedBox(height: 9),
           GridView.builder(
             itemCount: shapeNames.length, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 76),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: optionColumns, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: optionColumns == 1 ? 92 : 76),
             itemBuilder: (context, index) {
               final selected = _visual == index;
               return Semantics(

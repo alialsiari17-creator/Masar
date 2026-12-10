@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus/main.dart';
@@ -128,4 +129,39 @@ void main() {
     expect(find.text('إيقاف مؤقت'), findsOneWidget); expect(find.text('إنهاء'), findsOneWidget); expect(find.text('قراءة'), findsOneWidget);
     expect(tester.takeException(), isNull); await tester.pumpWidget(const SizedBox.shrink());
   });
+
+    testWidgets('timer options reflow and keep labels readable at 200% text scale on a compact screen', (tester) async {
+      addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(const MasarApp());
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(find.byTooltip('الإعدادات'));
+      await tester.pumpAndSettle();
+      final first = find.byKey(const ValueKey<String>('timer-option-0'));
+      expect(tester.getRect(first).width, greaterThan(250), reason: 'large text and compact width should use a single-column option list');
+      for (var i = 0; i < shapeNames.length; i++) {
+        final option = find.byKey(ValueKey<String>('timer-option-$i'));
+        await tester.ensureVisible(option);
+        await tester.pumpAndSettle();
+        final rect = tester.getRect(option);
+        expect(rect.left, greaterThanOrEqualTo(0), reason: shapeNames[i]);
+        expect(rect.right, lessThanOrEqualTo(320), reason: shapeNames[i]);
+        expect(rect.width, greaterThanOrEqualTo(250), reason: shapeNames[i]);
+        final label = tester.renderObject<RenderParagraph>(find.text(shapeNames[i]));
+        expect(label.didExceedMaxLines, isFalse, reason: 'label should not be truncated at 200%: ${shapeNames[i]}');
+        await tester.tap(option);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.getSemantics(option).hasFlag(SemanticsFlag.isSelected), isTrue, reason: shapeNames[i]);
+        expect(tester.takeException(), isNull, reason: shapeNames[i]);
+      }
+      semantics.dispose();
+      await tester.pumpWidget(const SizedBox.shrink());
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewPadding();
+    });
 }
