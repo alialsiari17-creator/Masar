@@ -610,12 +610,14 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       );
 
   Widget _statusPill() => Container(
+    key: const ValueKey<String>('timer-status-pill'),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
     decoration: BoxDecoration(color: const Color(0xFFEAF4DC), borderRadius: BorderRadius.circular(30)),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF6D9C4D), shape: BoxShape.circle)),
       const SizedBox(width: 6),
-      Text(_statusLabel, style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700)),
+      Flexible(child: Text(_statusLabel, maxLines: 2, softWrap: true, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))),
     ]),
   );
 

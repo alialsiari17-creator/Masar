@@ -234,6 +234,16 @@ testWidgets('Flow editor can add a task at 200% text scale on compact screen', (
   await tester.scrollUntilVisible(find.text('فلو | خطة اليوم'), 120,
     scrollable: find.byType(Scrollable).first);
   expectNoFlutterExceptionAt(tester, 'home Flow panel after scrolling at 200%');
+final statusPill = find.byKey(const ValueKey<String>('timer-status-pill'));
+final statusText = find.text('مساحتك للتركيز');
+expect(statusPill, findsOneWidget);
+expect(statusText, findsOneWidget);
+final statusBounds = tester.getRect(statusPill);
+final statusTextBounds = tester.getRect(statusText);
+expect(statusTextBounds.left, greaterThanOrEqualTo(statusBounds.left));
+expect(statusTextBounds.right, lessThanOrEqualTo(statusBounds.right));
+expect(tester.renderObject<RenderParagraph>(statusText).didExceedMaxLines, isFalse,
+  reason: 'status label must wrap within its pill at 200% text scale');
   await tester.ensureVisible(find.text('إدارة'));
   await tester.pumpAndSettle();
   expectNoFlutterExceptionAt(tester, 'home Flow management control at 200%');
