@@ -42,14 +42,26 @@ double circleExpansionRadius(Size size, double progress) {
 
 
 class FlowTask {
-  const FlowTask({required this.title, required this.startMinute, required this.endMinute});
+  const FlowTask({required this.title, required this.startMinute, required this.endMinute,
+    this.subtasks = const <String>[], this.resumeNote = ''});
   final String title; final int startMinute; final int endMinute;
-  Map<String, Object> toJson() => {'title': title, 'startMinute': startMinute, 'endMinute': endMinute};
+  final List<String> subtasks; final String resumeNote;
+  Map<String, Object> toJson() => {'title': title, 'startMinute': startMinute, 'endMinute': endMinute,
+    'subtasks': subtasks, 'resumeNote': resumeNote};
   factory FlowTask.fromJson(Map<String, dynamic> json) => FlowTask(
     title: (json['title'] as String? ?? '').trim(),
     startMinute: (json['startMinute'] as num? ?? 0).toInt(),
-    endMinute: (json['endMinute'] as num? ?? 0).toInt());
+    endMinute: (json['endMinute'] as num? ?? 0).toInt(),
+    subtasks: (json['subtasks'] as List? ?? const []).whereType<String>().map((s)=>s.trim()).where((s)=>s.isNotEmpty).take(20).toList(),
+    resumeNote: (json['resumeNote'] as String? ?? '').trim());
 }
+int recommendedDuration(List<int> history) {
+  final recent = history.where((v)=>v>=1 && v<=1440).toList();
+  if (recent.isEmpty) return 0;
+  final sample = recent.length > 5 ? recent.sublist(recent.length-5) : recent;
+  return (sample.reduce((a,b)=>a+b) / sample.length).round().clamp(1, 180).toInt();
+}
+const weekdayNames = <String>['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'];
 class FlowSnapshot {
   const FlowSnapshot({this.previous, this.current, this.next});
   final FlowTask? previous; final FlowTask? current; final FlowTask? next;
@@ -111,6 +123,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _minutes = TextEditingController(text: '50');
   final _interval = TextEditingController(text: '0');
   final _flowTitle = TextEditingController();
+  final _flowSubtasks = TextEditingController();
+  final _flowResumeNote = TextEditingController();
+  final _firstStep = TextEditingController();
+  final _sessionResumeNote = TextEditingController();
+  final _breakMinutesController = TextEditingController(text: '0');
   Timer? _completionSync;
   Timer? _flowTimer;
   List<FlowTask> _flowTasks = [];
@@ -126,7 +143,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _sound = 0;
   bool _tick = false;
   bool _focus = false;
+  bool _interruptionActive = false;
+  bool _breakPromptShown = false;
+  int _breakMinutes = 0;
+  int _suggestedMinutes = 0;
+  int _interruptionCount = 0;
+  int _templateWeekday = DateTime.now().weekday;
   String _activeTask = '';
+  String _activeFirstStep = '';
+  String _activeResumeNote = '';
 
   @override
   void initState() {
@@ -169,9 +194,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       on MissingPluginException { if(mounted)_showMessage('حدّث التطبيق لاستخدام فلو'); }
   }
   void _refreshFlow(){if(mounted)setState(()=>_flowNow=DateTime.now());}
+  Future<void> _saveWeeklyTemplate(int weekday) async {
+    if (_flowTasks.isEmpty) { _showMessage('أضف مهمة قبل حفظ القالب'); return; }
+    await _bridge.invokeMethod<void>('flowTemplateSave', {'weekday':weekday, 'json':jsonEncode(_flowTasks.map((t)=>t.toJson()).toList())});
+    if (mounted) _showMessage('حُفظ قالب ${weekdayNames[weekday-1]}');
+  }
+  Future<void> _applyWeeklyTemplate(int weekday) async {
+    final raw = await _bridge.invokeMethod<String>('flowTemplateLoad', {'weekday':weekday});
+    if (raw == null || raw.isEmpty) { _showMessage('لا يوجد قالب محفوظ لهذا اليوم'); return; }
+    try {
+      final data=jsonDecode(raw) as List;
+      final tasks=data.whereType<Map>().map((e)=>FlowTask.fromJson(Map<String,dynamic>.from(e))).toList();
+      if (!validFlowTasks(tasks)) { _showMessage('القالب غير صالح أو يحتوي على تداخل'); return; }
+      await _saveFlowTasks(tasks);
+      _showMessage('طُبق قالب ${weekdayNames[weekday-1]}');
+    } on FormatException { _showMessage('تعذر قراءة القالب'); }
+  }
+  Future<void> _importFlowText(String text) async {
+    try {
+      final data=jsonDecode(text) as List;
+      final tasks=data.whereType<Map>().map((e)=>FlowTask.fromJson(Map<String,dynamic>.from(e))).toList();
+      if (!validFlowTasks(tasks)) { _showMessage('الملف غير صالح أو أوقات المهام متداخلة'); return; }
+      await _saveFlowTasks(tasks); _showMessage('تم استيراد ${tasks.length} مهمة إلى فلو');
+    } on Object { _showMessage('تعذر استيراد البيانات؛ تحقق من JSON'); }
+  }
+  Future<void> _openFlowImport() async {
+    final controller=TextEditingController();
+    await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
+      title:const Text('استيراد فلو'),
+      content:TextField(controller:controller,maxLines:7,decoration:const InputDecoration(hintText:'ألصق JSON المُصدّر من Masar')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('إلغاء')),
+        FilledButton(onPressed:()async{await _importFlowText(controller.text);if(dialogContext.mounted)Navigator.pop(dialogContext);},child:const Text('استيراد'))],
+    ));
+    controller.dispose();
+  }
+
   Future<void> _openFlowEditor() async {
     final controller = _flowTitle;
     controller.clear();
+    _flowSubtasks.clear(); _flowResumeNote.clear();
     var start=TimeOfDay.now();
     if(start.hour*60+start.minute>=1380)start=const TimeOfDay(hour:22,minute:0);
     var end=TimeOfDay(hour:start.hour+1,minute:start.minute);
@@ -184,13 +245,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const Text('خطة فلو اليومية',textAlign:TextAlign.right,style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
             const SizedBox(height:5),const Text('أضف مهامًا بوقت بداية ونهاية، من دون تداخل.',textAlign:TextAlign.right,style:TextStyle(color:muted,fontSize:13)),
             const SizedBox(height:14),TextField(controller:controller,decoration:_inputDecoration('اسم المهمة',Icons.task_alt_rounded)),
+            const SizedBox(height:8),TextField(controller:_flowSubtasks,maxLines:2,decoration:_inputDecoration('خطوات فرعية، كل خطوة في سطر',Icons.checklist_rounded)),
+            const SizedBox(height:8),TextField(controller:_flowResumeNote,maxLines:2,decoration:_inputDecoration('ملاحظة للعودة لهذه المهمة',Icons.bookmark_outline_rounded)),
             LayoutBuilder(builder:(context,constraints) {
               final stacked = constraints.maxWidth < 380 ||
                   MediaQuery.textScalerOf(context).scale(12) >= 18;
               final from = OutlinedButton(
+                key: const ValueKey<String>('flow-start-time'),
                 onPressed:()async{final v=await showTimePicker(context:sc,initialTime:start);if(v!=null)refresh(()=>start=v);},
                 child:Text('من ${formatFlowMinute(start.hour*60+start.minute)}'));
               final to = OutlinedButton(
+                key: const ValueKey<String>('flow-end-time'),
                 onPressed:()async{final v=await showTimePicker(context:sc,initialTime:end);if(v!=null)refresh(()=>end=v);},
                 child:Text('إلى ${formatFlowMinute(end.hour*60+end.minute)}'));
               if (stacked) {
@@ -200,16 +265,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               return Row(children:[Expanded(child:from),const SizedBox(width:8),Expanded(child:to)]);
             }),
             FilledButton(onPressed:()async{
-              final title=controller.text.trim();final task=FlowTask(title:title,startMinute:start.hour*60+start.minute,endMinute:end.hour*60+end.minute);
+              final title=controller.text.trim();final task=FlowTask(title:title,startMinute:start.hour*60+start.minute,endMinute:end.hour*60+end.minute,subtasks:_flowSubtasks.text.split('\n').map((s)=>s.trim()).where((s)=>s.isNotEmpty).take(20).toList(),resumeNote:_flowResumeNote.text.trim());
               final updated=[..._flowTasks,task]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
               if(title.isEmpty){_showMessage('اكتب اسم المهمة أولًا');return;}
               if(!validFlowTasks(updated)){_showMessage('تحقق من الوقت: النهاية بعد البداية، ومن دون تداخل');return;}
-              await _saveFlowTasks(updated);controller.clear();if(sc.mounted)refresh((){});
+              await _saveFlowTasks(updated);controller.clear();_flowSubtasks.clear();_flowResumeNote.clear();if(sc.mounted)refresh((){});
             },child:const Text('إضافة إلى فلو', textAlign: TextAlign.center, softWrap: true),style:FilledButton.styleFrom(backgroundColor:ink,foregroundColor:Colors.white)),
             if(_flowTasks.isEmpty)const Padding(padding:EdgeInsets.all(14),child:Text('لم تضف مهامًا لهذا اليوم بعد',textAlign:TextAlign.center,style:TextStyle(color:muted)))
             else ..._flowTasks.asMap().entries.map((e)=>ListTile(contentPadding:EdgeInsets.zero,
               title:Text(e.value.title,textAlign:TextAlign.right),subtitle:Text('${formatFlowMinute(e.value.startMinute)} – ${formatFlowMinute(e.value.endMinute)}',textAlign:TextAlign.right),
               leading:IconButton(tooltip:'حذف المهمة',icon:const Icon(Icons.delete_outline_rounded),onPressed:()async{final list=[..._flowTasks]..removeAt(e.key);await _saveFlowTasks(list);if(sc.mounted)refresh((){});}))),
+            DropdownButton<int>(value:_templateWeekday,isExpanded:true,items:List.generate(7,(i)=>DropdownMenuItem(value:i+1,child:Text('قالب ${weekdayNames[i]}'))),onChanged:(v){if(v!=null)refresh(()=>_templateWeekday=v);}),
+            Wrap(spacing:6,runSpacing:4,children:[
+              OutlinedButton.icon(onPressed:()=>_saveWeeklyTemplate(_templateWeekday),icon:const Icon(Icons.save_outlined),label:const Text('حفظ قالب اليوم')),
+              OutlinedButton.icon(onPressed:()=>_applyWeeklyTemplate(_templateWeekday),icon:const Icon(Icons.event_repeat_rounded),label:const Text('تطبيق القالب')),
+              OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:jsonEncode(_flowTasks.map((t)=>t.toJson()).toList())));if(mounted)_showMessage('نُسخت خطة فلو كـ JSON');},icon:const Icon(Icons.copy_rounded),label:const Text('تصدير')),
+              OutlinedButton.icon(onPressed:_openFlowImport,icon:const Icon(Icons.file_download_outlined),label:const Text('استيراد')),
+            ]),
             TextButton(onPressed:()=>Navigator.of(sc).pop(),child:const Text('تم')),
           ]))))));
   }
@@ -226,23 +298,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final nextState = data['state'] as int? ?? 0;
       final nextLeft = data['left'] as int? ?? 0;
       final nextTotal = data['total'] as int? ?? 0;
+      final previousState = _state;
       setState(() {
         _state = nextState;
         _left = nextLeft;
         _total = nextTotal;
         _activeTask = data['task'] as String? ?? '';
+        _activeFirstStep = data['firstStep'] as String? ?? '';
+        _activeResumeNote = data['resumeNote'] as String? ?? '';
+        _interruptionActive = data['interruptionActive'] as bool? ?? false;
+        _interruptionCount = data['interruptionCount'] as int? ?? 0;
+        _breakMinutes = data['breakMinutes'] as int? ?? _breakMinutes;
+        _suggestedMinutes = data['suggestedMinutes'] as int? ?? 0;
         if (!_loaded) {
           _visual = (data['visual'] as int? ?? 0).clamp(0, 10).toInt();
           _sound = (data['sound'] as int? ?? 0).clamp(0, 2).toInt();
           _tick = data['tick'] as bool? ?? false;
           _focus = data['focus'] as bool? ?? false;
           _task.text = _activeTask;
+          _firstStep.text = _activeFirstStep;
+          _sessionResumeNote.text = _activeResumeNote;
+          _breakMinutesController.text = '$_breakMinutes';
           if (nextTotal > 0) _minutes.text = '${nextTotal ~/ 60000}';
           _interval.text = '${data['interval'] ?? 0}';
         }
         _loaded = true;
       });
       _completionSync?.cancel();
+      if (nextState == 3 && previousState != 3 && _breakMinutes > 0 && _activeTask != 'استراحة' && !_breakPromptShown) {
+        _breakPromptShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) unawaited(_offerBreak()); });
+      }
+      if (nextState == 0) _breakPromptShown = false;
       if (nextState == 1 && nextLeft > 0) {
         _completionSync = Timer(
           Duration(milliseconds: nextLeft + 120),
@@ -282,6 +369,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         'tick': _tick,
         'focus': _focus,
         'interval': (int.tryParse(_interval.text) ?? 0).clamp(0, 1440).toInt(),
+        'breakMinutes': (int.tryParse(_breakMinutesController.text) ?? 0).clamp(0, 180).toInt(),
       });
 
   Future<bool> _beginSession() async {
@@ -292,7 +380,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return false;
     }
     if (!await _saveSettings()) return false;
-    return _invoke('start', {'task': task, 'minutes': duration});
+    _breakPromptShown = false;
+    return _invoke('start', {'task': task, 'minutes': duration, 'firstStep': _firstStep.text.trim(), 'resumeNote': _sessionResumeNote.text.trim()});
+  }
+
+  Future<void> _offerBreak() async {
+    if (!mounted || _breakMinutes <= 0) return;
+    final choice = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('انتهت الجلسة'),
+      content: Text('هل تريد استراحة اختيارية لمدة $_breakMinutes دقائق؟'),
+      actions: [
+        TextButton(onPressed: ()=>Navigator.pop(context, false), child: const Text('تخطي الآن')),
+        FilledButton(onPressed: ()=>Navigator.pop(context, true), child: const Text('ابدأ الاستراحة')),
+      ],
+    ));
+    if (choice == true && mounted) {
+      await _invoke('start', {'task':'استراحة', 'minutes':_breakMinutes, 'firstStep':'', 'resumeNote':''});
+    }
   }
 
   void _showMessage(String message) {
@@ -318,6 +422,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               textInputAction: TextInputAction.next,
               decoration: _inputDecoration('ما الذي تريد إنجازه؟', Icons.edit_note_rounded),
             ),
+            const SizedBox(height: 10),
+            TextField(controller: _firstStep, textInputAction: TextInputAction.next,
+              decoration: _inputDecoration('أول خطوة صغيرة', Icons.flag_outlined)),
+            const SizedBox(height: 10),
+            TextField(controller: _sessionResumeNote, maxLines: 2,
+              decoration: _inputDecoration('ملاحظة للعودة بعد التوقف', Icons.bookmark_outline_rounded)),
             const SizedBox(height: 14),
             TextField(
               controller: _minutes,
@@ -334,6 +444,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 },
               )).toList(),
             ),
+            if (_suggestedMinutes > 0) Padding(padding: const EdgeInsets.only(top: 8),
+              child: ActionChip(avatar: const Icon(Icons.auto_awesome_outlined, size: 17),
+                label: Text('اقتراح من جلساتك: $_suggestedMinutes دقيقة'),
+                onPressed: ()=>updateSheet(()=>_minutes.text='$_suggestedMinutes'))),
             const SizedBox(height: 22),
             SizedBox(
               width: double.infinity,
@@ -441,6 +555,9 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           const SizedBox(height: 12),
           TextField(controller: _interval, keyboardType: TextInputType.number,
             decoration: _inputDecoration('التذكير بالدقائق', Icons.notifications_active_outlined).copyWith(helperText: 'صفر لإيقافه'), onSubmitted: (_) => _saveSettings()),
+          const SizedBox(height: 8),
+          TextField(controller:_breakMinutesController,keyboardType:TextInputType.number,
+            decoration:_inputDecoration('اقتراح استراحة بعد الجلسة بالدقائق',Icons.coffee_outlined).copyWith(helperText:'صفر لإيقاف الاقتراح'),onSubmitted:(_)=>_saveSettings()),
           const SizedBox(height: 10),
           DropdownButtonFormField<int>(value: _sound, isExpanded: true, decoration: _inputDecoration('نغمة التذكير', Icons.graphic_eq_rounded),
             items: const [DropdownMenuItem(value: 0, child: Text('صفير قصير')), DropdownMenuItem(value: 1, child: Text('جرس')), DropdownMenuItem(value: 2, child: Text('نغمة رقمية'))],
@@ -518,6 +635,8 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           const SizedBox(height: 4),
           Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',
             style: TextStyle(fontSize: 9, color: active ? const Color(0xFF65745F) : muted)),
+          if (task.subtasks.isNotEmpty) Text('${task.subtasks.length} خطوات',style:const TextStyle(fontSize:9,color:muted)),
+          if (active && task.resumeNote.isNotEmpty) Text(task.resumeNote,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9,color:muted)),
         ],
       ]),
     );
@@ -650,6 +769,8 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
         Padding(padding: const EdgeInsets.fromLTRB(16, 1, 16, 14), child: Column(children: [
           Text(_activeTask.isEmpty ? 'ابدأ من الشيء الأهم' : _activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w800)),
+          if (_activeFirstStep.isNotEmpty) Padding(padding:const EdgeInsets.only(top:3),child:Text('الخطوة الآن: $_activeFirstStep',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11))),
+          if (_activeResumeNote.isNotEmpty && _state == 2) Padding(padding:const EdgeInsets.only(top:3),child:Text('للعودة: $_activeResumeNote',maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(color:muted,fontSize:11))),
           const SizedBox(height: 3), Text(_state == 1 ? 'ثانية بعد ثانية، بخطوات ثابتة' : 'دقيقة واحدة تكفي لتبدأ', style: const TextStyle(color: muted, fontSize: 11)),
         ])),
       ]));
@@ -747,8 +868,18 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
         pause, const SizedBox(height:8), finish,
       ]);
     }
-    return Row(children:[
-      Expanded(child:pause), const SizedBox(width:10), Expanded(child:finish),
+    final interrupt = OutlinedButton.icon(
+      onPressed: () => _invoke(_interruptionActive ? 'interruptionEnd' : 'interruptionStart'),
+      icon: Icon(_interruptionActive ? Icons.replay_rounded : Icons.free_breakfast_outlined),
+      label: Text(_interruptionActive ? 'العودة للتركيز' : 'سجّل مقاطعة'),
+    );
+    if (_interruptionActive) return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      interrupt,const SizedBox(height:8),finish,
+      Align(alignment:AlignmentDirectional.centerStart,child:Text('مقاطعات مسجلة: $_interruptionCount',style:const TextStyle(color:muted,fontSize:11))),
+    ]);
+    return Column(mainAxisSize:MainAxisSize.min,children:[
+      Row(children:[Expanded(child:pause), const SizedBox(width:10), Expanded(child:finish)]),
+      const SizedBox(height:6),interrupt,
     ]);
   }
 
@@ -783,6 +914,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     _minutes.dispose();
     _interval.dispose();
     _flowTitle.dispose();
+    _flowSubtasks.dispose(); _flowResumeNote.dispose(); _firstStep.dispose(); _sessionResumeNote.dispose(); _breakMinutesController.dispose();
     super.dispose();
   }
 }

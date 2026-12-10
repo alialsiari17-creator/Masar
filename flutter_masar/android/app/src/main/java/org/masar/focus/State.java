@@ -3,6 +3,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
 import android.provider.Settings;
+import org.json.JSONArray;
 
 public final class State {
     public static final int IDLE=0, RUNNING=1, PAUSED=2, DONE=3;
@@ -18,12 +19,12 @@ public final class State {
         if(currentBoot>=0 && currentBoot==savedBoot && now>=start) return TimerMath.remaining(base,now-start);
         return TimerMath.wallRemaining(base,p.getLong("deadlineWall",System.currentTimeMillis()),System.currentTimeMillis());
     }
-    public static synchronized void start(Context c,String task,long duration) {
+    public static synchronized void start(Context c,String task,long duration,String firstStep,String resumeNote) {
         if(duration<=0) throw new IllegalArgumentException("duration must be positive");
         long nowE=SystemClock.elapsedRealtime(),nowW=System.currentTimeMillis();
-        prefs(c).edit().putString("task",task).putLong("total",duration).putLong("base",duration)
+        prefs(c).edit().putString("task",task).putString("firstStep",firstStep==null?"":firstStep).putString("resumeNote",resumeNote==null?"":resumeNote).putLong("total",duration).putLong("base",duration)
             .putLong("startElapsed",nowE).putLong("startWall",nowW).putLong("deadlineWall",nowW+duration)
-            .putInt("boot",boot(c)).putInt("state",RUNNING).putLong("lastReminderAt",0L).commit();
+            .putInt("boot",boot(c)).putInt("state",RUNNING).putLong("lastReminderAt",0L).remove("interruptStart").putInt("interruptions",0).putLong("interruptedMillis",0L).commit();
     }
     public static synchronized void pause(Context c) {
         long r=left(c); prefs(c).edit().putLong("base",r).putInt("state",PAUSED).commit();
@@ -36,11 +37,16 @@ public final class State {
     }
     public static synchronized boolean completeIfDue(Context c) {
         if(status(c)!=RUNNING || left(c)>0) return false;
-        return prefs(c).edit().putInt("state",DONE).putLong("base",0L).commit();
+        SharedPreferences p=prefs(c); long total=p.getLong("total",0L);
+        try { if (!"استراحة".equals(p.getString("task",""))) { JSONArray history=new JSONArray(p.getString("sessionHistory","[]")); history.put(Math.max(1L,total/60000L));
+            while(history.length()>20) history.remove(0);
+            p.edit().putString("sessionHistory",history.toString()).apply(); }
+        } catch(Exception ignored) {}
+        return p.edit().putInt("state",DONE).putLong("base",0L).commit();
     }
     public static synchronized void end(Context c) {
         prefs(c).edit().putInt("state",IDLE).putLong("base",0L).putLong("total",0L)
-            .putString("task","").putLong("startElapsed",0L).putLong("startWall",0L)
+            .putString("task","").putString("firstStep","").putString("resumeNote","").remove("interruptStart").putLong("startElapsed",0L).putLong("startWall",0L)
             .putLong("deadlineWall",0L).commit();
     }
 }

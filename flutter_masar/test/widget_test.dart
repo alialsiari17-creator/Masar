@@ -54,6 +54,19 @@ void main() {
     expect(shapeNames, contains('الساعة الرملية'));
     expect(shapeNames.any((n) => n.contains('حلزوني') || n.contains('متعرج') || n.contains('حلقات')), isFalse);
   });
+  test('Flow extension fields round-trip and old tasks remain compatible', () {
+    const task=FlowTask(title:'كتابة',startMinute:540,endMinute:600,subtasks:['مسودة','مراجعة'],resumeNote:'ابدأ من الفقرة الثانية');
+    final restored=FlowTask.fromJson(task.toJson());
+    expect(restored.subtasks, ['مسودة','مراجعة']); expect(restored.resumeNote,'ابدأ من الفقرة الثانية');
+    final old=FlowTask.fromJson({'title':'قديم','startMinute':0,'endMinute':30});
+    expect(old.subtasks,isEmpty); expect(old.resumeNote,'');
+  });
+  test('duration suggestion uses only recent valid sessions', () {
+    expect(recommendedDuration([]),0);
+    expect(recommendedDuration([20,40,60]),40);
+    expect(recommendedDuration([10,20,30,40,50,60]),40);
+    expect(recommendedDuration([0,2000,25,35]),30);
+  });
   test('Flow resolves adjacent boundaries automatically', () {
     const tasks = [FlowTask(title: 'بداية اليوم', startMinute: 480, endMinute: 540),
       FlowTask(title: 'تركيز', startMinute: 540, endMinute: 630), FlowTask(title: 'استراحة', startMinute: 630, endMinute: 660)];
@@ -253,10 +266,11 @@ expect(tester.renderObject<RenderParagraph>(statusText).didExceedMaxLines, isFal
   await tester.pumpAndSettle();
   expect(find.text('خطة فلو اليومية'), findsOneWidget);
   expectNoFlutterExceptionAt(tester, 'Flow editor at 200% text scale');
-  final timeButtons = find.byType(OutlinedButton);
-  expect(timeButtons, findsNWidgets(2));
-  final startBounds = tester.getRect(timeButtons.at(0));
-  final endBounds = tester.getRect(timeButtons.at(1));
+  final startButton = find.byKey(const ValueKey<String>('flow-start-time'));
+  final endButton = find.byKey(const ValueKey<String>('flow-end-time'));
+  expect(startButton, findsOneWidget); expect(endButton, findsOneWidget);
+  final startBounds = tester.getRect(startButton);
+  final endBounds = tester.getRect(endButton);
   expect(startBounds.width, greaterThanOrEqualTo(250));
   expect(endBounds.width, greaterThanOrEqualTo(250));
   expect(endBounds.top, greaterThan(startBounds.bottom), reason: 'large-text Flow time buttons should stack vertically');
