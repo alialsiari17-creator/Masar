@@ -253,6 +253,40 @@ class _FlowDelayDialogState extends State<_FlowDelayDialog> {
   );
 }
 
+class _FlowImportDialog extends StatefulWidget {
+  const _FlowImportDialog();
+  @override
+  State<_FlowImportDialog> createState() => _FlowImportDialogState();
+}
+
+class _FlowImportDialogState extends State<_FlowImportDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('استيراد فلو'),
+        content: TextField(
+          key: const ValueKey<String>('flow-import-json'),
+          controller: _controller,
+          maxLines: 7,
+          decoration: const InputDecoration(hintText: 'ألصق JSON المُصدّر من Masar'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, _controller.text),
+            child: const Text('مراجعة الاستيراد'),
+          ),
+        ],
+      );
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -394,24 +428,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ));
   }
   Future<void> _openFlowImport() async {
-    final controller = TextEditingController();
-    final text = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('استيراد فلو'),
-        content: TextField(key: const ValueKey<String>('flow-import-json'), controller: controller,
-          maxLines: 7, decoration: const InputDecoration(hintText: 'ألصق JSON المُصدّر من Masar')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('مراجعة الاستيراد')),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (text != null && mounted) await _importFlowText(text);
-  }
-
-  Future<void> _openReschedule() async {
+final text = await showDialog<String>(
+context: context,
+builder: (_) => const _FlowImportDialog(),
+);
+if (text != null && mounted) await _importFlowText(text);
+}
+Future<void> _openReschedule() async {
     final original = [..._flowTasks]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
     if (original.isEmpty) { _showMessage('أضف مهامًا إلى فلو أولًا'); return; }
     final choice = await showDialog<(int, int)>(
