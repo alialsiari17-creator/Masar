@@ -141,6 +141,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'home layout at 200% text scale');
       await tester.tap(find.byTooltip('الإعدادات'));
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'preferences sheet layout at 200% text scale');
       final first = find.byKey(const ValueKey<String>('timer-option-0'));
       expect(tester.getRect(first).width, greaterThan(250), reason: 'large text and compact width should use a single-column option list');
       for (var i = 0; i < shapeNames.length; i++) {

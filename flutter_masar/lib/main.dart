@@ -347,7 +347,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _openPreferences() async {
+  Widget _settingsSwitch({required String title, required String subtitle, required bool value, required ValueChanged<bool> onChanged) =>
+Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: MergeSemantics(child: Row(children: [
+Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+Text(title, textAlign: TextAlign.right, style: const TextStyle(color: ink, fontWeight: FontWeight.w700)),
+Text(subtitle, textAlign: TextAlign.right, style: const TextStyle(color: muted, fontSize: 12)),
+])),
+Switch(value: value, onChanged: onChanged),
+])));
+Future<void> _openPreferences() async {
     final largeText = MediaQuery.textScalerOf(context).scale(12) >= 18;
     final optionColumns = MediaQuery.sizeOf(context).width < 400 || largeText ? 1 : 2;
     await showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
@@ -364,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               crossAxisCount: optionColumns,
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              mainAxisExtent: largeText ? 150 : (optionColumns == 1 ? 92 : 76),
+              mainAxisExtent: largeText ? 156 : (optionColumns == 1 ? 100 : 88),
             ),
             itemBuilder: (context, index) {
               final selected = _visual == index;
@@ -376,35 +384,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 }, child: Container(padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(color: selected ? const Color(0xFFEAF4DC) : const Color(0xFFF8FAF7),
                     borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? const Color(0xFF6F9850) : const Color(0xFFE3E9E0), width: selected ? 1.5 : 1)),
-                  child: largeText
-                      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Row(children: [
-                            SizedBox(width: 42, height: 42, child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index)))),
-                            const Spacer(),
-                            if (selected) const Icon(Icons.check_circle_rounded, size: 20, color: Color(0xFF557D3A)),
-                          ]),
-                          const SizedBox(height: 4),
-                          Expanded(child: Align(alignment: Alignment.centerRight, child: Text(
-                            shapeNames[index], maxLines: 3, softWrap: true, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
-                            style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink),
-                          ))),
-                        ])
-                      : Row(children: [
-                          SizedBox(width: 48, height: 60, child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index)))),
-                          const SizedBox(width: 7), Expanded(child: Text(shapeNames[index], maxLines: 2, softWrap: true, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink))),
-                          if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF557D3A)),
-                        ]))));
+                  child: Stack(fit: StackFit.expand, children: [
+Align(alignment: AlignmentDirectional.topStart, child: SizedBox(width: 42, height: 42,
+child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index))))),
+if (selected) Align(alignment: AlignmentDirectional.topEnd, child: Icon(Icons.check_circle_rounded, size: 20, color: const Color(0xFF557D3A))),
+PositionedDirectional(start: 0, end: 0, bottom: 0, child: Text(shapeNames[index], maxLines: largeText ? 3 : 2,
+softWrap: true, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
+style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink))),
+]))));
             },
           ),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إخفاء المؤثر المرئي'), subtitle: const Text('يبقى عدّاد الوقت ظاهرًا'),
-            value: _visual == 10, onChanged: (value) { updateSheet(() => _visual = value ? 10 : 0); unawaited(_saveSettings()); }),
+          _settingsSwitch(title: 'إخفاء المؤثر المرئي', subtitle: 'يبقى عدّاد الوقت ظاهرًا', value: _visual == 10, onChanged: (value) { updateSheet(() => _visual = value ? 10 : 0); unawaited(_saveSettings()); }),
           const Divider(height: 1),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('تكتكة كل ثانية'), subtitle: const Text('اختيارية ويمكن إيقافها'), value: _tick,
-            onChanged: (value) { updateSheet(() => _tick = value); unawaited(_saveSettings()); }),
+          _settingsSwitch(title: 'تكتكة كل ثانية', subtitle: 'اختيارية ويمكن إيقافها', value: _tick, onChanged: (value) { updateSheet(() => _tick = value); unawaited(_saveSettings()); }),
           const Divider(height: 1),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('وضع التركيز'), subtitle: const Text('تأكيد عند الرجوع، والخروج متاح دائمًا'), value: _focus,
-            onChanged: (value) { updateSheet(() => _focus = value); unawaited(_saveSettings()); }),
+          _settingsSwitch(title: 'وضع التركيز', subtitle: 'تأكيد عند الرجوع، والخروج متاح دائمًا', value: _focus, onChanged: (value) { updateSheet(() => _focus = value); unawaited(_saveSettings()); }),
           const SizedBox(height: 12),
           TextField(controller: _interval, keyboardType: TextInputType.number,
             decoration: _inputDecoration('تذكير دوري بالدقائق، صفر لإيقافه', Icons.notifications_active_outlined), onSubmitted: (_) => _saveSettings()),
