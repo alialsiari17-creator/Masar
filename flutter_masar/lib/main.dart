@@ -1021,13 +1021,13 @@ class TimerShapePainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(full);
     switch(style) {
-      case 0: final r=circleExpansionRadius(size,p), rect=Rect.fromCircle(center:c,radius:r); final paint=Paint()..shader=const RadialGradient(colors:[lime,green]).createShader(rect); canvas.drawCircle(c,r,paint); break;
+      case 0: final r=circleExpansionRadius(size,p), rect=Rect.fromCircle(center:c,radius:r); final paint=Paint()..shader=RadialGradient(colors:[lime,green]).createShader(rect); canvas.drawCircle(c,r,paint); break;
       case 1:
         final body=RRect.fromRectAndRadius(Rect.fromLTWH(w*.31,h*.08,w*.38,h*.82),Radius.circular(w*.08)); canvas.drawRRect(body,Paint()..color=const Color(0x33567549));
-        final rem=1-p; if(rem>.005){final top=body.bottom-body.height*rem, wax=Rect.fromLTRB(body.left+2,top,body.right-2,body.bottom-2); canvas.save();canvas.clipRRect(body);canvas.drawRect(wax,Paint()..shader=const LinearGradient(colors:[gold,lime,green],begin:Alignment.topCenter,end:Alignment.bottomCenter).createShader(wax));canvas.restore();
+        final rem=1-p; if(rem>.005){final top=body.bottom-body.height*rem, wax=Rect.fromLTRB(body.left+2,top,body.right-2,body.bottom-2); canvas.save();canvas.clipRRect(body);canvas.drawRect(wax,Paint()..shader=LinearGradient(colors:[gold,lime,green],begin:Alignment.topCenter,end:Alignment.bottomCenter).createShader(wax));canvas.restore();
           final fy=math.max(h*.04,top-h*.06);final flame=Path()..moveTo(c.dx,fy-h*.09)..quadraticBezierTo(c.dx+w*.055,fy-h*.01,c.dx,fy+h*.05)..quadraticBezierTo(c.dx-w*.055,fy-h*.01,c.dx,fy-h*.09)..close();canvas.drawPath(flame,Paint()..color=gold);}
         canvas.drawRRect(body,edge);break;
-      case 2: final height=h*p;if(height>0){final rect=Rect.fromLTWH(0,h-height,w,height);canvas.drawRect(rect,Paint()..shader=const LinearGradient(colors:[lime,green],begin:Alignment.topCenter,end:Alignment.bottomCenter).createShader(full));}break;
+      case 2: final height=h*p;if(height>0){final rect=Rect.fromLTWH(0,h-height,w,height);canvas.drawRect(rect,Paint()..shader=LinearGradient(colors:[lime,green],begin:Alignment.topCenter,end:Alignment.bottomCenter).createShader(full));}break;
       case 3:
         final frame=Path()..moveTo(w*.16,h*.08)..lineTo(w*.84,h*.08)..cubicTo(w*.83,h*.30,w*.61,h*.39,c.dx,h*.5)..cubicTo(w*.39,h*.61,w*.17,h*.70,w*.16,h*.92)..lineTo(w*.84,h*.92)..cubicTo(w*.83,h*.70,w*.61,h*.61,c.dx,h*.5)..cubicTo(w*.39,h*.39,w*.17,h*.30,w*.16,h*.08)..close();canvas.drawPath(frame,Paint()..color=const Color(0x227A955E));canvas.save();canvas.clipPath(frame);
         final top=h*.42*(1-p);if(top>0){final y=h*.08+top,path=Path()..moveTo(w*.16,h*.08)..lineTo(w*.84,h*.08)..lineTo(c.dx+w*.34*(1-p),y)..lineTo(c.dx-w*.34*(1-p),y)..close();canvas.drawPath(path,Paint()..color=gold);}
