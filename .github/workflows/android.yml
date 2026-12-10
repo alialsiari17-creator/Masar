@@ -25,10 +25,10 @@ jobs:
           set -euo pipefail
           test -n "$SOURCE_URL"
           [[ "$SOURCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          curl --fail --location --silent --show-error "$SOURCE_URL" -o /tmp/Masar-0.5.1+3-source.zip
-          echo "$SOURCE_SHA256  /tmp/Masar-0.5.1+3-source.zip" | sha256sum --check
+          curl --fail --location --silent --show-error "$SOURCE_URL" -o /tmp/Masar-source.zip
+          echo "$SOURCE_SHA256  /tmp/Masar-source.zip" | sha256sum --check
           mkdir -p /tmp/masar-source
-          unzip -q /tmp/Masar-0.5.1+3-source.zip -d /tmp/masar-source
+          unzip -q /tmp/Masar-source.zip -d /tmp/masar-source
           test -d /tmp/masar-source/flutter_masar
           cp -a /tmp/masar-source/flutter_masar/. flutter_masar/
           cp /tmp/masar-source/README.md README.md
@@ -36,7 +36,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A -- flutter_masar README.md
           if ! git diff --cached --quiet; then
-            git commit -m 'Import Masar 0.5.1+3 Flutter source [skip ci]'
+            git commit -m 'Import Masar 0.5.2+4 Flutter source [skip ci]'
             git push origin HEAD:main
           fi
       - uses: actions/setup-java@v4
@@ -79,8 +79,11 @@ jobs:
           echo "size=$size" >> "$GITHUB_OUTPUT"
           sha256sum "$apk"
           test "$size" -le 20000000
+          version_name=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' flutter_masar/pubspec.yaml)
+          version_code=$(sed -nE 's/^version: [0-9]+\.[0-9]+\.[0-9]+\+([0-9]+)$/\1/p' flutter_masar/pubspec.yaml)
+          test -n "$version_name" && test -n "$version_code"
           toolsdir=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$toolsdir/aapt" dump badging "$apk" | grep "package: name='org.masar.focus' versionCode='3' versionName='0.5.1'"
+          "$toolsdir/aapt" dump badging "$apk" | grep "package: name='org.masar.focus' versionCode='${version_code}' versionName='${version_name}'"
           "$toolsdir/apksigner" verify --verbose --print-certs "$apk" | tee /tmp/masar-cert.txt
           grep -i '9d8eee52cc54824a8cc0d9e08f139077f7c0d8e0e592ec0c9d1f46f2493db68b' /tmp/masar-cert.txt
           if unzip -Z1 "$apk" | grep -Eq '^lib/(x86|x86_64|armeabi-v7a)/'; then exit 1; fi
@@ -93,5 +96,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version_name=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' flutter_masar/pubspec.yaml)
           tag="masar-modern-arm64-${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" generated/build/app/outputs/flutter-apk/app-release.apk --repo "$GITHUB_REPOSITORY" --title "Masar 0.5.1 ARM64 ${GITHUB_RUN_NUMBER}" --notes "Flutter analysis and tests passed before release build. Package org.masar.focus, version 0.5.1+3, ARM64 only. Not tested on a physical phone. A differently signed earlier installation cannot be updated in place."
+          gh release create "$tag" generated/build/app/outputs/flutter-apk/app-release.apk --repo "$GITHUB_REPOSITORY" --title "Masar ${version_name} ARM64 ${GITHUB_RUN_NUMBER}" --notes "Flutter analysis and tests passed before release build. Package org.masar.focus, ARM64 only. Not tested on a physical phone. A differently signed earlier installation cannot be updated in place."
