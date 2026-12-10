@@ -5,6 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus/main.dart';
 
+void expectNoFlutterExceptionAt(WidgetTester tester, String stage) {
+  final error = tester.takeException();
+  if (error != null) {
+    print('FLOW_LAYOUT_STAGE_BEGIN: $stage');
+    print(error);
+    debugDumpRenderTree();
+    print('FLOW_LAYOUT_STAGE_END: $stage');
+  }
+  expect(error, isNull, reason: stage);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('org.masar.focus/session');
@@ -222,19 +233,15 @@ testWidgets('Flow editor can add a task at 200% text scale on compact screen', (
   expect(tester.takeException(), isNull, reason: 'home screen at 200% text scale');
   await tester.scrollUntilVisible(find.text('فلو | خطة اليوم'), 120,
     scrollable: find.byType(Scrollable).first);
+  expectNoFlutterExceptionAt(tester, 'home Flow panel after scrolling at 200%');
   await tester.ensureVisible(find.text('إدارة'));
   await tester.pumpAndSettle();
+  expectNoFlutterExceptionAt(tester, 'home Flow management control at 200%');
   expect(tester.getRect(find.text('إدارة')).bottom, lessThanOrEqualTo(568));
   await tester.tap(find.text('إدارة'));
   await tester.pumpAndSettle();
   expect(find.text('خطة فلو اليومية'), findsOneWidget);
-  final flowEditorException = tester.takeException();
-if (flowEditorException is FlutterError) {
-  print('FLOW_EDITOR_OVERFLOW_DIAGNOSTIC_BEGIN');
-  print(flowEditorException.toStringDeep());
-  print('FLOW_EDITOR_OVERFLOW_DIAGNOSTIC_END');
-}
-expect(flowEditorException, isNull, reason: 'Flow editor at 200% text scale');
+  expectNoFlutterExceptionAt(tester, 'Flow editor at 200% text scale');
   final timeButtons = find.byType(OutlinedButton);
   expect(timeButtons, findsNWidgets(2));
   final startBounds = tester.getRect(timeButtons.at(0));
