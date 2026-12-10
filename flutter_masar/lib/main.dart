@@ -9,7 +9,7 @@ const ink = Color(0xFF14202B);
 const canvasColor = Color(0xFFF3F5F2);
 const panelColor = Color(0xFF17252F);
 const mint = Color(0xFFB7F36B);
-const muted = Color(0xFF87949B);
+const muted = Color(0xFF52616A);
 const shapeNames = <String>[
   'دائرة التمدد', 'الشمعة', 'الامتلاء', 'الساعة الرملية', 'الشروق',
   'مكعبات', 'نمو النبات', 'القمر', 'الجبل', 'النافذة',
@@ -123,6 +123,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarIconBrightness: Brightness.dark,
+      systemNavigationBarDividerColor: Colors.transparent,
+    ));
     WidgetsBinding.instance.addObserver(this);
     unawaited(_syncFromEngine());
     unawaited(_loadFlowTasks());
@@ -346,17 +354,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 76),
             itemBuilder: (context, index) {
               final selected = _visual == index;
-              return InkWell(borderRadius: BorderRadius.circular(15), onTap: () {
-                updateSheet(() => _visual = index); unawaited(_saveSettings());
-              }, child: Container(padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(color: selected ? const Color(0xFFEAF4DC) : const Color(0xFFF8FAF7),
-                  borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? const Color(0xFF6F9850) : const Color(0xFFE3E9E0), width: selected ? 1.5 : 1)),
-                child: Row(children: [
-                  SizedBox(width: 48, height: 60, child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index)))),
-                  const SizedBox(width: 7), Expanded(child: Text(shapeNames[index], maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink))),
-                  if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF557D3A)),
-                ])));
+              return Semantics(
+                key: ValueKey<String>('timer-option-$index'), container: true, button: true,
+                selected: selected, label: shapeNames[index], excludeSemantics: true,
+                child: InkWell(borderRadius: BorderRadius.circular(15), onTap: () {
+                  updateSheet(() => _visual = index); unawaited(_saveSettings());
+                }, child: Container(padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(color: selected ? const Color(0xFFEAF4DC) : const Color(0xFFF8FAF7),
+                    borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? const Color(0xFF6F9850) : const Color(0xFFE3E9E0), width: selected ? 1.5 : 1)),
+                  child: Row(children: [
+                    SizedBox(width: 48, height: 60, child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index)))),
+                    const SizedBox(width: 7), Expanded(child: Text(shapeNames[index], maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink))),
+                    if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF557D3A)),
+                  ]))));
             },
           ),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إخفاء المؤثر المرئي'), subtitle: const Text('يبقى عدّاد الوقت ظاهرًا'),
@@ -390,35 +401,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     required String subtitle,
     required List<Widget> children,
   }) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .9),
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(top: false, child: Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
       padding: EdgeInsets.fromLTRB(22, 10, 22, 22 + bottom),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(color: const Color(0xFFDCE2DD), borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-            const SizedBox(height: 21),
-            Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: ink)),
-            const SizedBox(height: 5),
-            Text(subtitle, style: const TextStyle(color: muted, fontSize: 14)),
-            ...children,
-          ],
-        ),
-      ),
-    );
+      decoration: const BoxDecoration(color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+      child: SingleChildScrollView(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(child: Container(width: 42, height: 4,
+            decoration: BoxDecoration(color: const Color(0xFFDCE2DD), borderRadius: BorderRadius.circular(8)))),
+          const SizedBox(height: 21),
+          Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: ink)),
+          const SizedBox(height: 5),
+          Text(subtitle, style: const TextStyle(color: muted, fontSize: 14)),
+          ...children,
+        ],
+      )),
+    ));
   }
 
   InputDecoration _inputDecoration(String label, IconData icon) => InputDecoration(
@@ -531,17 +532,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ]));
   }
 
-  Widget _expandedTimer() => ColoredBox(color: const Color(0xFFF5F8F1), child: Column(children: [
-    Padding(padding: const EdgeInsets.fromLTRB(14, 7, 10, 0), child: Row(children: [
-      const Expanded(child: Text('مساحة تركيزك', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
-      Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7), decoration: BoxDecoration(color: const Color(0xFFEAF4DC), borderRadius: BorderRadius.circular(30)),
-        child: Text(_statusLabel, style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))),
-      IconButton(tooltip: 'عودة', onPressed: () => setState(() => _fullScreen = false), icon: const Icon(Icons.close_fullscreen_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
+  Widget _expandedTimer() => Stack(fit: StackFit.expand, children: [
+    SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1,
+      visual: _visual, shapeHeight: 0, expanded: true),
+    const Positioned(top: 0, left: 0, right: 0, height: 120,
+      child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        colors: [Color(0xDFFFFFFF), Color(0x00FFFFFF)]))))),
+    const Positioned(bottom: 0, left: 0, right: 0, height: 155,
+      child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.bottomCenter, end: Alignment.topCenter,
+        colors: [Color(0xDFFFFFFF), Color(0x00FFFFFF)]))))),
+    SafeArea(minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Column(children: [
+      Row(children: [
+        const Expanded(child: Text('مساحة تركيزك', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(color: Colors.white.withAlpha(235), borderRadius: BorderRadius.circular(30)),
+          child: Text(_statusLabel, style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))),
+        IconButton(tooltip: 'عودة', onPressed: () => setState(() => _fullScreen = false),
+          icon: const Icon(Icons.close_fullscreen_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
+      ]),
+      const Spacer(),
+      if (_activeTask.isNotEmpty) Container(margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(color: Colors.white.withAlpha(235), borderRadius: BorderRadius.circular(18)),
+        child: Text(_activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700))),
+      Container(padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+        decoration: BoxDecoration(color: Colors.white.withAlpha(242), borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0x33738478)),
+          boxShadow: const [BoxShadow(color: Color(0x1A14202B), blurRadius: 18, offset: Offset(0, 6))]),
+        child: _controls()),
     ])),
-    if (_activeTask.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 1, 14, 0), child: Text(_activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700))),
-    Expanded(child: SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: 0, expanded: true)),
-  ]));
+  ]);
+
 
   Widget _controls() {
     if (_state == 0 || _state == 3) {
@@ -600,9 +624,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     canPop: !_focus || _state != 1,
     onPopInvokedWithResult: (didPop, result) { if (!didPop) unawaited(_confirmAndLeave()); },
     child: Scaffold(
-      body: SafeArea(bottom: false, child: Column(children: [
-        if (!_fullScreen) Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 8), child: _header()),
-        Expanded(child: _fullScreen ? _expandedTimer() : ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), children: [
+      extendBody: _fullScreen,
+      body: _fullScreen ? _expandedTimer() : SafeArea(bottom: false, child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 8), child: _header()),
+        Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), children: [
           const Text('خُذ وقتك، وابدأ بهدوء', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
           const SizedBox(height: 4), const Text('مساحة بسيطة لعملٍ واحد في كل مرة', style: TextStyle(fontSize: 13, color: muted)),
           const SizedBox(height: 13), _timerPanel(MediaQuery.sizeOf(context).height),
@@ -611,7 +636,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: const Text('الأزرار في مساحة آمنة فوق شريط النظام', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12))),
         ])),
       ])),
-      bottomNavigationBar: SafeArea(top: false, minimum: const EdgeInsets.only(bottom: 4),
+      bottomNavigationBar: _fullScreen ? null : SafeArea(top: false, minimum: const EdgeInsets.only(bottom: 4),
         child: Container(padding: const EdgeInsets.fromLTRB(18, 8, 18, 10), color: const Color(0xFFF3F5F2), child: _controls())),
     ),
   );
@@ -648,13 +673,26 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
     final left = _remaining, p = progressOf(widget.totalMilliseconds, left), time = clock(left);
     final size = MediaQuery.sizeOf(context).width < 360 ? 34.0 : 42.0;
     final art = CustomPaint(painter: TimerShapePainter(progress: p, style: widget.visual), child: const SizedBox.expand());
-    return Column(mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min, children: [
+    if (widget.expanded) {
+      return Stack(fit: StackFit.expand, children: [art,
+        Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          decoration: BoxDecoration(color: Colors.white.withAlpha(238), borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0x40738478)),
+            boxShadow: const [BoxShadow(color: Color(0x1A14202B), blurRadius: 24, offset: Offset(0, 8))]),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('الوقت المتبقي', style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            AnimatedSwitcher(duration: const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
+              style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1))),
+          ]))),
+      ]);
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: [
       const SizedBox(height: 4), const Text('الوقت المتبقي', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w600)),
       const SizedBox(height: 1), AnimatedSwitcher(duration: const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
         style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1))),
       const SizedBox(height: 5),
-      if (widget.expanded) Expanded(child: SizedBox.expand(child: art))
-      else SizedBox(height: widget.shapeHeight, width: double.infinity, child: art),
+      SizedBox(height: widget.shapeHeight, width: double.infinity, child: art),
     ]);
   });
   @override void dispose() { _elapsed.stop(); _frame.dispose(); super.dispose(); }
