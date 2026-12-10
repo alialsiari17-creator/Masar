@@ -348,10 +348,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openPreferences() async {
-    final optionColumns = MediaQuery.sizeOf(context).width < 400 ||
-            MediaQuery.textScalerOf(context).scale(12) >= 18
-        ? 1
-        : 2;
+    final largeText = MediaQuery.textScalerOf(context).scale(12) >= 18;
+    final optionColumns = MediaQuery.sizeOf(context).width < 400 || largeText ? 1 : 2;
     await showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (sheetContext) => StatefulBuilder(builder: (sheetContext, updateSheet) => _sheetFrame(
         context: sheetContext, title: 'تجربة المؤقت',
@@ -362,7 +360,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const SizedBox(height: 9),
           GridView.builder(
             itemCount: shapeNames.length, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: optionColumns, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: optionColumns == 1 ? 92 : 76),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: optionColumns,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: largeText ? 150 : (optionColumns == 1 ? 92 : 76),
+            ),
             itemBuilder: (context, index) {
               final selected = _visual == index;
               return Semantics(
@@ -373,12 +376,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 }, child: Container(padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(color: selected ? const Color(0xFFEAF4DC) : const Color(0xFFF8FAF7),
                     borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? const Color(0xFF6F9850) : const Color(0xFFE3E9E0), width: selected ? 1.5 : 1)),
-                  child: Row(children: [
-                    SizedBox(width: 48, height: 60, child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index)))),
-                    const SizedBox(width: 7), Expanded(child: Text(shapeNames[index], maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink))),
-                    if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF557D3A)),
-                  ]))));
+                  child: largeText
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Row(children: [
+                            SizedBox(width: 42, height: 42, child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index)))),
+                            const Spacer(),
+                            if (selected) const Icon(Icons.check_circle_rounded, size: 20, color: Color(0xFF557D3A)),
+                          ]),
+                          const SizedBox(height: 4),
+                          Expanded(child: Align(alignment: Alignment.centerRight, child: Text(
+                            shapeNames[index], maxLines: 3, softWrap: true, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
+                            style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink),
+                          ))),
+                        ])
+                      : Row(children: [
+                          SizedBox(width: 48, height: 60, child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index)))),
+                          const SizedBox(width: 7), Expanded(child: Text(shapeNames[index], maxLines: 2, softWrap: true, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink))),
+                          if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF557D3A)),
+                        ]))));
             },
           ),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إخفاء المؤثر المرئي'), subtitle: const Text('يبقى عدّاد الوقت ظاهرًا'),
