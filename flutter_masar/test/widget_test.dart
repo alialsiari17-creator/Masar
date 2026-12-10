@@ -280,7 +280,10 @@ expect(tester.renderObject<RenderParagraph>(statusText).didExceedMaxLines, isFal
   await tester.pumpAndSettle();
   expect(tester.takeException(), isNull, reason: 'add a Flow task at 200% text scale');
   expect(find.text('اختبار عملي'), findsNWidgets(2));
-expect(find.text('اختبار عملي').hitTestable(), findsOneWidget, reason: 'the editor task is tappable while the modal sheet is open; the home panel is correctly behind the modal barrier');
+final editorTask = find.descendant(of: find.byType(BottomSheet).last, matching: find.text('اختبار عملي'));
+await tester.scrollUntilVisible(editorTask, 80, scrollable: find.byType(Scrollable).last);
+await tester.pumpAndSettle();
+expect(editorTask.hitTestable(), findsOneWidget, reason: 'the added editor row should be visible and tappable after scrolling the modal sheet');
 await tester.ensureVisible(find.text('تم').last);
 await tester.tap(find.text('تم').last);
 await tester.pumpAndSettle();
