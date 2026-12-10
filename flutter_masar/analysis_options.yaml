@@ -1,4 +1,3 @@
 analyzer:
   errors:
-    deprecated_member_use: ignore
-    avoid_print: ignore
+    unnecessary_import: ignore
