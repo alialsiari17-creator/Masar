@@ -181,4 +181,56 @@ semantics.dispose();
       tester.view.resetDevicePixelRatio();
       tester.view.resetViewPadding();
     });
+
+
+testWidgets('expanded timer keeps controls safe at 200% text scale on compact screen', (tester) async {
+  addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+  tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(320, 568);
+  tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+  fakeState = {'state': 1, 'left': 61000, 'total': 3000000, 'task': 'قراءة', 'visual': 0,
+    'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
+  await tester.pumpWidget(const MasarApp());
+  await tester.pump(const Duration(milliseconds: 60));
+  await tester.tap(find.byTooltip('عرض كامل'));
+  await tester.pumpAndSettle();
+  expect(tester.takeException(), isNull, reason: 'expanded screen at 200% text scale');
+  final art = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TimerShapePainter);
+  expect(tester.getRect(art), const Rect.fromLTWH(0, 0, 320, 568));
+  expect(find.text('إيقاف مؤقت'), findsOneWidget);
+  expect(find.text('إنهاء'), findsOneWidget);
+  expect(tester.getRect(find.text('إنهاء')).bottom, lessThan(544));
+  await tester.pumpWidget(const SizedBox.shrink());
+  tester.view.resetPhysicalSize();
+  tester.view.resetDevicePixelRatio();
+  tester.view.resetViewPadding();
+});
+testWidgets('Flow editor can add a task at 200% text scale on compact screen', (tester) async {
+  addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+  tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(320, 568);
+  tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+  await tester.pumpWidget(const MasarApp());
+  await tester.pump(const Duration(milliseconds: 60));
+  expect(tester.takeException(), isNull, reason: 'home screen at 200% text scale');
+  await tester.scrollUntilVisible(find.text('فلو | خطة اليوم'), 120,
+    scrollable: find.byType(Scrollable).first);
+  await tester.tap(find.text('إدارة'));
+  await tester.pumpAndSettle();
+  expect(find.text('خطة فلو اليومية'), findsOneWidget);
+  expect(tester.takeException(), isNull, reason: 'Flow editor at 200% text scale');
+  await tester.enterText(find.byType(TextField).first, 'اختبار عملي');
+  await tester.ensureVisible(find.text('إضافة إلى فلو'));
+  await tester.tap(find.text('إضافة إلى فلو'));
+  await tester.pumpAndSettle();
+  expect(tester.takeException(), isNull, reason: 'add a Flow task at 200% text scale');
+  expect(find.text('اختبار عملي'), findsOneWidget);
+  await tester.pumpWidget(const SizedBox.shrink());
+  tester.view.resetPhysicalSize();
+  tester.view.resetDevicePixelRatio();
+  tester.view.resetViewPadding();
+});
+
 }
