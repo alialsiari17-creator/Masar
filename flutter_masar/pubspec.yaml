@@ -1,7 +1,7 @@
 name: focus
 description: Masar Arabic focus timer
 publish_to: none
-version: 0.6.7+14
+version: 0.6.8+15
 environment:
   sdk: '>=3.5.0 <4.0.0'
 dependencies:

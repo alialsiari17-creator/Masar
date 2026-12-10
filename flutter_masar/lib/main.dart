@@ -348,13 +348,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _settingsSwitch({required String title, required String subtitle, required bool value, required ValueChanged<bool> onChanged}) =>
-Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: MergeSemantics(child: Row(children: [
-Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-Text(title, textAlign: TextAlign.right, style: const TextStyle(color: ink, fontWeight: FontWeight.w700)),
-Text(subtitle, textAlign: TextAlign.right, style: const TextStyle(color: muted, fontSize: 12)),
-])),
-Switch(value: value, onChanged: onChanged),
-])));
+Padding(
+  padding: const EdgeInsets.symmetric(vertical: 7),
+  child: MergeSemantics(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final largeText = MediaQuery.textScalerOf(context).scale(12) >= 18;
+        final stackControl = largeText || constraints.maxWidth < 330;
+        final labels = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, textAlign: TextAlign.right,
+                style: const TextStyle(color: ink, fontWeight: FontWeight.w700)),
+            Text(subtitle, textAlign: TextAlign.right,
+                style: const TextStyle(color: muted, fontSize: 12)),
+          ],
+        );
+        final control = Switch(value: value, onChanged: onChanged);
+        if (stackControl) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              labels,
+              Align(alignment: AlignmentDirectional.centerEnd, child: control),
+            ],
+          );
+        }
+        return Row(children: [Expanded(child: labels), control]);
+      },
+    ),
+  ),
+);
 Future<void> _openPreferences() async {
     final largeText = MediaQuery.textScalerOf(context).scale(12) >= 18;
     final optionColumns = MediaQuery.sizeOf(context).width < 400 || largeText ? 1 : 2;
@@ -401,7 +427,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           _settingsSwitch(title: 'وضع التركيز', subtitle: 'تأكيد عند الرجوع، والخروج متاح دائمًا', value: _focus, onChanged: (value) { updateSheet(() => _focus = value); unawaited(_saveSettings()); }),
           const SizedBox(height: 12),
           TextField(controller: _interval, keyboardType: TextInputType.number,
-            decoration: _inputDecoration('تذكير دوري بالدقائق، صفر لإيقافه', Icons.notifications_active_outlined), onSubmitted: (_) => _saveSettings()),
+            decoration: _inputDecoration('التذكير بالدقائق', Icons.notifications_active_outlined).copyWith(helperText: 'صفر لإيقافه'), onSubmitted: (_) => _saveSettings()),
           const SizedBox(height: 10),
           DropdownButtonFormField<int>(value: _sound, decoration: _inputDecoration('نغمة التذكير', Icons.graphic_eq_rounded),
             items: const [DropdownMenuItem(value: 0, child: Text('صفير قصير')), DropdownMenuItem(value: 1, child: Text('جرس')), DropdownMenuItem(value: 2, child: Text('نغمة رقمية'))],
