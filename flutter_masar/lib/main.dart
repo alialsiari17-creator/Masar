@@ -181,10 +181,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const Text('خطة فلو اليومية',textAlign:TextAlign.right,style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
             const SizedBox(height:5),const Text('أضف مهامًا بوقت بداية ونهاية، من دون تداخل.',textAlign:TextAlign.right,style:TextStyle(color:muted,fontSize:13)),
             const SizedBox(height:14),TextField(controller:controller,decoration:_inputDecoration('اسم المهمة',Icons.task_alt_rounded)),
-            Row(children:[
-              Expanded(child:OutlinedButton(onPressed:()async{final v=await showTimePicker(context:sc,initialTime:start);if(v!=null)refresh(()=>start=v);},child:Text('من ${formatFlowMinute(start.hour*60+start.minute)}'))),
-              const SizedBox(width:8),Expanded(child:OutlinedButton(onPressed:()async{final v=await showTimePicker(context:sc,initialTime:end);if(v!=null)refresh(()=>end=v);},child:Text('إلى ${formatFlowMinute(end.hour*60+end.minute)}'))),
-            ]),
+            LayoutBuilder(builder:(context,constraints) {
+              final stacked = constraints.maxWidth < 380 ||
+                  MediaQuery.textScalerOf(context).scale(12) >= 18;
+              final from = OutlinedButton(
+                onPressed:()async{final v=await showTimePicker(context:sc,initialTime:start);if(v!=null)refresh(()=>start=v);},
+                child:Text('من ${formatFlowMinute(start.hour*60+start.minute)}'));
+              final to = OutlinedButton(
+                onPressed:()async{final v=await showTimePicker(context:sc,initialTime:end);if(v!=null)refresh(()=>end=v);},
+                child:Text('إلى ${formatFlowMinute(end.hour*60+end.minute)}'));
+              if (stacked) {
+                return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
+                  children:[from,const SizedBox(height:6),to]);
+              }
+              return Row(children:[Expanded(child:from),const SizedBox(width:8),Expanded(child:to)]);
+            }),
             FilledButton.icon(onPressed:()async{
               final title=controller.text.trim();final task=FlowTask(title:title,startMinute:start.hour*60+start.minute,endMinute:end.hour*60+end.minute);
               final updated=[..._flowTasks,task]..sort((a,b)=>a.startMinute.compareTo(b.startMinute));
@@ -652,14 +663,23 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
         begin: Alignment.bottomCenter, end: Alignment.topCenter,
         colors: [Color(0xDFFFFFFF), Color(0x00FFFFFF)]))))),
     SafeArea(minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Column(children: [
-      Row(children: [
-        const Expanded(child: Text('مساحة تركيزك', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(color: Colors.white.withAlpha(235), borderRadius: BorderRadius.circular(30)),
-          child: Text(_statusLabel, style: const TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))),
-        IconButton(tooltip: 'عودة', onPressed: () => setState(() => _fullScreen = false),
-          icon: const Icon(Icons.close_fullscreen_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
-      ]),
+      LayoutBuilder(builder:(context,constraints) {
+        final compact = constraints.maxWidth < 380 ||
+            MediaQuery.textScalerOf(context).scale(12) >= 18;
+        final title = const Text('مساحة تركيزك', maxLines:2, overflow:TextOverflow.ellipsis,
+          style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800));
+        final status = Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),
+          decoration:BoxDecoration(color:Colors.white.withAlpha(235),borderRadius:BorderRadius.circular(30)),
+          child:Text(_statusLabel,style:const TextStyle(color:Color(0xFF486339),fontSize:10,fontWeight:FontWeight.w700)));
+        final back = IconButton(tooltip:'عودة',onPressed:()=>setState(()=>_fullScreen=false),
+          icon:const Icon(Icons.close_fullscreen_rounded,color:ink,size:20),visualDensity:VisualDensity.compact);
+        if (compact) {
+          return Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,
+            children:[Row(children:[Expanded(child:title),back]),
+              Align(alignment:AlignmentDirectional.centerStart,child:status)]);
+        }
+        return Row(children:[Expanded(child:title),status,back]);
+      }),
       const Spacer(),
       if (_activeTask.isNotEmpty) Container(margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -693,38 +713,39 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
         ),
       );
     }
-    return Row(
-      children: [
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: () => _invoke(_state == 1 ? 'pause' : 'resume'),
-            icon: Icon(_state == 1 ? Icons.pause_rounded : Icons.play_arrow_rounded),
-            label: Text(_state == 1 ? 'إيقاف مؤقت' : 'استئناف'),
-            style: FilledButton.styleFrom(
-              backgroundColor: mint,
-              foregroundColor: ink,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              textStyle: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () => _invoke('end'),
-            icon: const Icon(Icons.stop_rounded),
-            label: const Text('إنهاء'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: ink,
-              side: const BorderSide(color: Color(0x667F9291)),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
-          ),
-        ),
-      ],
+    final pause = FilledButton.icon(
+      onPressed: () => _invoke(_state == 1 ? 'pause' : 'resume'),
+      icon: Icon(_state == 1 ? Icons.pause_rounded : Icons.play_arrow_rounded),
+      label: Text(_state == 1 ? 'إيقاف مؤقت' : 'استئناف'),
+      style: FilledButton.styleFrom(
+        backgroundColor: mint,
+        foregroundColor: ink,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800),
+      ),
     );
+    final finish = OutlinedButton.icon(
+      onPressed: () => _invoke('end'),
+      icon: const Icon(Icons.stop_rounded),
+      label: const Text('إنهاء'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: ink,
+        side: const BorderSide(color: Color(0x667F9291)),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    );
+    final largeText = MediaQuery.textScalerOf(context).scale(12) >= 18;
+    final narrow = MediaQuery.sizeOf(context).width < 340;
+    if (largeText || narrow) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children:[
+        pause, const SizedBox(height:8), finish,
+      ]);
+    }
+    return Row(children:[
+      Expanded(child:pause), const SizedBox(width:10), Expanded(child:finish),
+    ]);
   }
 
   @override

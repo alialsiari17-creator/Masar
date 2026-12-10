@@ -195,9 +195,10 @@ testWidgets('expanded timer keeps controls safe at 200% text scale on compact sc
   await tester.pump(const Duration(milliseconds: 60));
   await tester.scrollUntilVisible(find.byTooltip('عرض كامل'), 120,
       scrollable: find.byType(Scrollable).first);
-  await tester.pumpAndSettle();
+  await tester.pump(const Duration(milliseconds: 60));
   await tester.tap(find.byTooltip('عرض كامل'));
-  await tester.pumpAndSettle();
+  // The live timer intentionally keeps its ticker active; use bounded frames.
+  await tester.pump(const Duration(milliseconds: 250));
   expect(tester.takeException(), isNull, reason: 'expanded screen at 200% text scale');
   final art = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TimerShapePainter);
   expect(tester.getRect(art), const Rect.fromLTWH(0, 0, 320, 568));
@@ -227,6 +228,13 @@ testWidgets('Flow editor can add a task at 200% text scale on compact screen', (
   await tester.pumpAndSettle();
   expect(find.text('خطة فلو اليومية'), findsOneWidget);
   expect(tester.takeException(), isNull, reason: 'Flow editor at 200% text scale');
+  final timeButtons = find.byType(OutlinedButton);
+  expect(timeButtons, findsNWidgets(2));
+  final startBounds = tester.getRect(timeButtons.at(0));
+  final endBounds = tester.getRect(timeButtons.at(1));
+  expect(startBounds.width, greaterThanOrEqualTo(250));
+  expect(endBounds.width, greaterThanOrEqualTo(250));
+  expect(endBounds.top, greaterThan(startBounds.bottom), reason: 'large-text Flow time buttons should stack vertically');
   await tester.enterText(find.byType(TextField).first, 'اختبار عملي');
   await tester.ensureVisible(find.text('إضافة إلى فلو'));
   await tester.tap(find.text('إضافة إلى فلو'));
