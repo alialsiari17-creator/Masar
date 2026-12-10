@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -21,14 +22,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('org.masar.focus/session');
   var fakeState = <String, dynamic>{};
+  var fakeFlowData = '[]';
+  final savedFlowData = <String>[];
   setUp(() {
+    fakeFlowData = '[]';
+    savedFlowData.clear();
     fakeState = {'state': 0, 'left': 0, 'total': 0, 'task': '', 'visual': 0,
       'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(channel, (call) async {
         if (call.method == 'state') return Map<String, dynamic>.from(fakeState);
-        if (call.method == 'flowList') return '[]';
-        if (call.method == 'flowSave') return true;
+        if (call.method == 'flowList') return fakeFlowData;
+        if (call.method == 'flowSave') { savedFlowData.add((call.arguments as Map)['json'] as String); return true; }
         return null;
       });
   });
@@ -61,12 +66,24 @@ void main() {
     expect(shapeNames, contains('الساعة الرملية'));
     expect(shapeNames.any((n) => n.contains('حلزوني') || n.contains('متعرج') || n.contains('حلقات')), isFalse);
   });
-  test('Flow extension fields round-trip and old tasks remain compatible', () {
-    const task=FlowTask(title:'كتابة',startMinute:540,endMinute:600,subtasks:['مسودة','مراجعة'],resumeNote:'ابدأ من الفقرة الثانية');
+  test('Flow step completion round-trips and legacy string steps remain unchecked', () {
+    const task=FlowTask(title:'كتابة',startMinute:540,endMinute:600,subtasks:['مسودة','مراجعة'],completedSubtasks:[true,false],resumeNote:'ابدأ من الفقرة الثانية');
     final restored=FlowTask.fromJson(task.toJson());
-    expect(restored.subtasks, ['مسودة','مراجعة']); expect(restored.resumeNote,'ابدأ من الفقرة الثانية');
-    final old=FlowTask.fromJson({'title':'قديم','startMinute':0,'endMinute':30});
-    expect(old.subtasks,isEmpty); expect(old.resumeNote,'');
+    expect(restored.subtasks, ['مسودة','مراجعة']); expect(restored.completedSubtaskCount,1);
+    expect(restored.isSubtaskComplete(0),isTrue); expect(restored.isSubtaskComplete(1),isFalse);
+    expect(restored.resumeNote,'ابدأ من الفقرة الثانية');
+    final old=FlowTask.fromJson({'title':'قديم','startMinute':0,'endMinute':30,'subtasks':['خطوة قديمة']});
+    expect(old.subtasks,['خطوة قديمة']); expect(old.completedSubtaskCount,0); expect(old.resumeNote,'');
+  });
+  test('Flow JSON import validates limits and preserves valid completion states', () {
+    final legacy=parseFlowImport(jsonEncode([{'title':'كتابة','startMinute':540,'endMinute':600,'subtasks':['مسودة']} ]));
+    expect(legacy.single.subtasks,['مسودة']); expect(legacy.single.completedSubtaskCount,0);
+    final current=parseFlowImport(jsonEncode([{'title':'كتابة','startMinute':540,'endMinute':600,'subtasks':[{'title':'مراجعة','done':true}]}]));
+    expect(current.single.completedSubtaskCount,1);
+    expect(()=>parseFlowImport('{broken'),throwsFormatException);
+    expect(()=>parseFlowImport(jsonEncode([{'title':'أ','startMinute':540,'endMinute':600},'bad'])),throwsFormatException);
+    expect(()=>parseFlowImport(jsonEncode([{'title':'أ','startMinute':540,'endMinute':600},{'title':'ب','startMinute':550,'endMinute':610}])),throwsFormatException);
+    expect(()=>parseFlowImport('['+(' '*262145)+']'),throwsFormatException);
   });
   test('duration suggestion uses only recent valid sessions', () {
     expect(recommendedDuration([]),0);
@@ -88,6 +105,32 @@ void main() {
     expect(validFlowTasks([const FlowTask(title: 'خطأ', startMinute: 700, endMinute: 690)]), isFalse);
     expect(validFlowTasks([const FlowTask(title: ' ', startMinute: 700, endMinute: 710)]), isFalse);
   });
+  testWidgets('Flow checklist updates and saves the selected completion state', (tester) async {
+    addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    const task=FlowTask(title:'مهمة اختبار',startMinute:0,endMinute:1440,subtasks:['الخطوة الأولى','الخطوة الثانية']);
+    fakeFlowData=jsonEncode([task.toJson()]);
+    await tester.pumpWidget(const MasarApp());
+    await tester.pump(const Duration(milliseconds:80));
+    await tester.scrollUntilVisible(find.text('فلو | خطة اليوم'),120,scrollable:find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('إدارة'));
+    await tester.tap(find.text('إدارة'));
+    await tester.pumpAndSettle();
+    final step=find.byKey(const ValueKey<String>('flow-step-check-0-0'));
+    await tester.ensureVisible(step);
+    await tester.tap(find.descendant(of:step,matching:find.byType(Checkbox)));
+    await tester.pump(const Duration(milliseconds:80));
+    expect(savedFlowData,isNotEmpty);
+    final saved=jsonDecode(savedFlowData.last) as List;
+    final savedTask=saved.single as Map;
+    expect((savedTask['subtasks'] as List).first['done'],isTrue);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); tester.view.resetViewPadding();
+  });
+
   testWidgets('home keeps timer, controls and Flow available', (tester) async {
     await tester.pumpWidget(const MasarApp()); await tester.pump(const Duration(milliseconds: 60));
     expect(find.text('Masar'), findsOneWidget); expect(find.text('مساحة تركيزك'), findsOneWidget); expect(find.text('اضبط جلسة'), findsOneWidget);

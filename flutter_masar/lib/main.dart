@@ -61,17 +61,80 @@ double visualProgressOf(double timerProgress, int speedIndex, bool reversed) {
 
 class FlowTask {
   const FlowTask({required this.title, required this.startMinute, required this.endMinute,
-    this.subtasks = const <String>[], this.resumeNote = ''});
+    this.subtasks = const <String>[], this.completedSubtasks = const <bool>[], this.resumeNote = ''});
   final String title; final int startMinute; final int endMinute;
-  final List<String> subtasks; final String resumeNote;
+  final List<String> subtasks; final List<bool> completedSubtasks; final String resumeNote;
+  bool isSubtaskComplete(int index) => index >= 0 && index < completedSubtasks.length && completedSubtasks[index];
+  int get completedSubtaskCount => List<int>.generate(subtasks.length, (i) => i).where(isSubtaskComplete).length;
+  FlowTask setSubtaskComplete(int index, bool value) {
+    if (index < 0 || index >= subtasks.length) return this;
+    final states = List<bool>.generate(subtasks.length, isSubtaskComplete);
+    states[index] = value;
+    return FlowTask(title: title, startMinute: startMinute, endMinute: endMinute,
+      subtasks: subtasks, completedSubtasks: states, resumeNote: resumeNote);
+  }
   Map<String, Object> toJson() => {'title': title, 'startMinute': startMinute, 'endMinute': endMinute,
-    'subtasks': subtasks, 'resumeNote': resumeNote};
-  factory FlowTask.fromJson(Map<String, dynamic> json) => FlowTask(
-    title: (json['title'] as String? ?? '').trim(),
-    startMinute: (json['startMinute'] as num? ?? 0).toInt(),
-    endMinute: (json['endMinute'] as num? ?? 0).toInt(),
-    subtasks: (json['subtasks'] as List? ?? const []).whereType<String>().map((s)=>s.trim()).where((s)=>s.isNotEmpty).take(20).toList(),
-    resumeNote: (json['resumeNote'] as String? ?? '').trim());
+    'subtasks': List<Map<String, Object>>.generate(subtasks.length, (i) => {'title': subtasks[i], 'done': isSubtaskComplete(i)}),
+    'resumeNote': resumeNote};
+  factory FlowTask.fromJson(Map<String, dynamic> json) {
+    final titles = <String>[];
+    final completed = <bool>[];
+    final rawSteps = json['subtasks'] is List ? json['subtasks'] as List : const [];
+    for (final raw in rawSteps.take(20)) {
+      var title = '';
+      var done = false;
+      if (raw is String) {
+        title = raw.trim();
+      } else if (raw is Map) {
+        final step = Map<String, dynamic>.from(raw);
+        final rawTitle = step['title'] ?? step['text'];
+        if (rawTitle is String) title = rawTitle.trim();
+        done = step['done'] == true;
+      }
+      if (title.isNotEmpty) { titles.add(title); completed.add(done); }
+    }
+    return FlowTask(title: (json['title'] as String? ?? '').trim(),
+      startMinute: (json['startMinute'] as num? ?? 0).toInt(),
+      endMinute: (json['endMinute'] as num? ?? 0).toInt(),
+      subtasks: titles, completedSubtasks: completed,
+      resumeNote: (json['resumeNote'] as String? ?? '').trim());
+  }
+}
+List<FlowTask> parseFlowImport(String text) {
+  if (utf8.encode(text).length > 262144) throw const FormatException('حجم ملف فلو يتجاوز 256 كيلوبايت');
+  final decoded = jsonDecode(text);
+  if (decoded is! List || decoded.length > 50) throw const FormatException('يجب أن يحتوي الملف على 50 مهمة أو أقل');
+  final tasks = <FlowTask>[];
+  for (final entry in decoded) {
+    if (entry is! Map) throw const FormatException('وجدت سجل مهمة غير صالح');
+    final item = Map<String, dynamic>.from(entry);
+    if (item['title'] is! String || item['startMinute'] is! num || item['endMinute'] is! num) {
+      throw const FormatException('تأكد من اسم كل مهمة ووقتي البداية والنهاية');
+    }
+    final rawSteps = item['subtasks'];
+    if (rawSteps != null && (rawSteps is! List || rawSteps.length > 20)) {
+      throw const FormatException('يسمح حتى 20 خطوة لكل مهمة');
+    }
+    if (item['resumeNote'] != null && item['resumeNote'] is! String) {
+      throw const FormatException('ملاحظة المهمة غير صالحة');
+    }
+    for (final step in rawSteps ?? const []) {
+      if (step is String) {
+        if (step.trim().isEmpty) throw const FormatException('احذف الخطوات الفارغة من الملف');
+      } else if (step is Map) {
+        final data = Map<String, dynamic>.from(step);
+        final title = data['title'] ?? data['text'];
+        if (title is! String || title.trim().isEmpty || (data['done'] != null && data['done'] is! bool)) {
+          throw const FormatException('إحدى الخطوات أو حالتها غير صالحة');
+        }
+      } else {
+        throw const FormatException('نوع إحدى الخطوات غير مدعوم');
+      }
+    }
+    tasks.add(FlowTask.fromJson(item));
+  }
+  if (!validFlowTasks(tasks)) throw const FormatException('الملف غير صالح أو أوقات المهام متداخلة');
+  return tasks;
 }
 int recommendedDuration(List<int> history) {
   final recent = history.where((v)=>v>=1 && v<=1440).toList();
@@ -223,12 +286,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } on FormatException { _showMessage('تعذر قراءة القالب'); }
   }
   Future<void> _importFlowText(String text) async {
+    late final List<FlowTask> tasks;
     try {
-      final data=jsonDecode(text) as List;
-      final tasks=data.whereType<Map>().map((e)=>FlowTask.fromJson(Map<String,dynamic>.from(e))).toList();
-      if (!validFlowTasks(tasks)) { _showMessage('الملف غير صالح أو أوقات المهام متداخلة'); return; }
-      await _saveFlowTasks(tasks); _showMessage('تم استيراد ${tasks.length} مهمة إلى فلو');
-    } on Object { _showMessage('تعذر استيراد البيانات؛ تحقق من JSON'); }
+      tasks = parseFlowImport(text);
+    } on FormatException catch (error) {
+      _showMessage(error.message.toString());
+      return;
+    } on Object {
+      _showMessage('تعذر استيراد البيانات؛ تحقق من JSON');
+      return;
+    }
+    final stepCount = tasks.fold<int>(0, (sum, task) => sum + task.subtasks.length);
+    final replace = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('مراجعة استيراد فلو'),
+      content: Text('الملف يحتوي على ${tasks.length} مهمة و$stepCount خطوة. سيُستبدل الجدول الحالي الذي يحتوي على ${_flowTasks.length} مهمة بعد التأكيد.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('استبدال الخطة')),
+      ],
+    ));
+    if (replace != true) return;
+    await _saveFlowTasks(tasks);
+    _showMessage('تم استيراد ${tasks.length} مهمة إلى فلو');
   }
   Future<void> _openFlowImport() async {
     final controller=TextEditingController();
@@ -284,9 +363,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               await _saveFlowTasks(updated);controller.clear();_flowSubtasks.clear();_flowResumeNote.clear();if(sc.mounted)refresh((){});
             },child:Text('إضافة إلى فلو', textAlign: TextAlign.center, softWrap: true),style:FilledButton.styleFrom(backgroundColor:ink,foregroundColor:Colors.white)),
             if(_flowTasks.isEmpty)Padding(padding:EdgeInsets.all(14),child:Text('لم تضف مهامًا لهذا اليوم بعد',textAlign:TextAlign.center,style:TextStyle(color:muted)))
-            else ..._flowTasks.asMap().entries.map((e)=>ListTile(contentPadding:EdgeInsets.zero,
-              title:Text(e.value.title,textAlign:TextAlign.right),subtitle:Text('${formatFlowMinute(e.value.startMinute)} – ${formatFlowMinute(e.value.endMinute)}',textAlign:TextAlign.right),
-              leading:IconButton(tooltip:'حذف المهمة',icon:Icon(Icons.delete_outline_rounded),onPressed:()async{final list=[..._flowTasks]..removeAt(e.key);await _saveFlowTasks(list);if(sc.mounted)refresh((){});}))),
+            else ..._flowTasks.asMap().entries.map((e)=>Column(
+              crossAxisAlignment:CrossAxisAlignment.stretch,
+              children:[
+                ListTile(contentPadding:EdgeInsets.zero,
+                  title:Text(e.value.title,textAlign:TextAlign.right),subtitle:Text('${formatFlowMinute(e.value.startMinute)} – ${formatFlowMinute(e.value.endMinute)}',textAlign:TextAlign.right),
+                  leading:IconButton(tooltip:'حذف المهمة',icon:Icon(Icons.delete_outline_rounded),onPressed:()async{final list=[..._flowTasks]..removeAt(e.key);await _saveFlowTasks(list);if(sc.mounted)refresh((){});})),
+                if(e.value.subtasks.isNotEmpty) Padding(padding:const EdgeInsetsDirectional.only(start:12),child:Column(
+                  children:List<Widget>.generate(e.value.subtasks.length,(index)=>CheckboxListTile(
+                    key:ValueKey<String>('flow-step-check-${e.key}-$index'),
+                    value:e.value.isSubtaskComplete(index),dense:true,visualDensity:VisualDensity.compact,
+                    controlAffinity:ListTileControlAffinity.leading,contentPadding:EdgeInsets.zero,
+                    title:Text(e.value.subtasks[index],textAlign:TextAlign.right),
+                    onChanged:(value)async{final list=[..._flowTasks];list[e.key]=e.value.setSubtaskComplete(index,value??false);await _saveFlowTasks(list);if(sc.mounted)refresh((){});},
+                  )),
+                )),
+              ],
+            )),
             DropdownButton<int>(value:_templateWeekday,isExpanded:true,items:List.generate(7,(i)=>DropdownMenuItem(value:i+1,child:Text('قالب ${weekdayNames[i]}'))),onChanged:(v){if(v!=null)refresh(()=>_templateWeekday=v);}),
             Wrap(spacing:6,runSpacing:4,children:[
               OutlinedButton.icon(onPressed:()=>_saveWeeklyTemplate(_templateWeekday),icon:Icon(Icons.save_outlined),label:Text('حفظ قالب اليوم')),
@@ -679,7 +772,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           const SizedBox(height: 4),
           Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',
             style: TextStyle(fontSize: 9, color: active ? const Color(0xFF65745F) : muted)),
-          if (task.subtasks.isNotEmpty) Text('${task.subtasks.length} خطوات',style:TextStyle(fontSize:9,color:muted)),
+          if (task.subtasks.isNotEmpty) Text('${task.completedSubtaskCount}/${task.subtasks.length} خطوات مكتملة',style:TextStyle(fontSize:9,color:muted)),
           if (active && task.resumeNote.isNotEmpty) Text(task.resumeNote,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:muted)),
         ],
       ]),
