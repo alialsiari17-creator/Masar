@@ -136,6 +136,9 @@ void main() {
     await tester.ensureVisible(find.text('إدارة')); await tester.tap(find.text('إدارة')); await tester.pumpAndSettle();
     final reschedule = find.byKey(const ValueKey<String>('flow-reschedule'));
     await tester.ensureVisible(reschedule); await tester.tap(reschedule); await tester.pumpAndSettle();
+    final taskPicker = find.byKey(const ValueKey<String>('flow-delay-task-picker'));
+    await tester.tap(taskPicker); await tester.pumpAndSettle();
+    await tester.tap(find.text('مهمة ثانية').last); await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey<String>('flow-delay-minutes')), '15');
     await tester.tap(find.text('مراجعة الاقتراح')); await tester.pumpAndSettle();
     expect(find.textContaining('بعد: 09:15–10:15'), findsOneWidget);
