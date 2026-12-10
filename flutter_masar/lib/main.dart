@@ -653,10 +653,10 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
   @override void initState(){super.initState();_anchor=math.max(0,widget.leftMilliseconds).toInt();_frame=AnimationController(vsync:this,duration:const Duration(seconds:1));if(widget.running){_elapsed.start();_frame.repeat();}}
   @override void didUpdateWidget(covariant SmoothTimerFace old){super.didUpdateWidget(old);if(widget.leftMilliseconds!=old.leftMilliseconds||widget.running!=old.running){_anchor=math.max(0,widget.leftMilliseconds).toInt();_elapsed..stop()..reset();if(widget.running){_elapsed.start();_frame.repeat();}else{_frame..stop()..value=0;}}}
   int get _remaining=>widget.running?remainingAt(_anchor,_elapsed.elapsedMilliseconds):math.max(0,_anchor).toInt();
-  @override Widget build(BuildContext context)=>SizedBox(height:widget.shapeHeight+100,child:AnimatedBuilder(animation:_frame,builder:(context,child){final left=_remaining;final p=progressOf(widget.totalMilliseconds,left);final time=clock(left);return Column(children:[
+  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:_frame,builder:(context,child){final left=_remaining;final p=progressOf(widget.totalMilliseconds,left);final time=clock(left);return Column(children:[
     const Text('الوقت المتبقي',style:TextStyle(color:Color(0xFFB8C5C2),fontSize:11)),const SizedBox(height:3),
     AnimatedSwitcher(duration:const Duration(milliseconds:180),child:Text(time,key:ValueKey<String>(time),textDirection:TextDirection.ltr,style:TextStyle(color:Colors.white,fontSize:MediaQuery.sizeOf(context).width<360?34:40,fontWeight:FontWeight.w700,fontFeatures:const[FontFeature.tabularFigures()],letterSpacing:1.2))),
-    const SizedBox(height:7),SizedBox(height:widget.shapeHeight,width:double.infinity,child:CustomPaint(painter:TimerShapePainter(progress:p,style:widget.visual)))]);}));
+    const SizedBox(height:7),SizedBox(height:widget.shapeHeight,width:double.infinity,child:CustomPaint(painter:TimerShapePainter(progress:p,style:widget.visual)))]);});
   @override void dispose(){_elapsed.stop();_frame.dispose();super.dispose();}
 }
 class TimerShapePainter extends CustomPainter {
