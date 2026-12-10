@@ -345,9 +345,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (original.isEmpty) { _showMessage('أضف مهامًا إلى فلو أولًا'); return; }
     var fromIndex = 0;
     String? inputError;
-    final delayController = TextEditingController(text: '15');
+    var delayText = '15';
     final choice = await showDialog<(int, int)>(context: context,
       builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, refresh) => AlertDialog(
+        scrollable: true,
         title: const Text('اقتراح إعادة جدولة فلو'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('اختر المهمة التي يبدأ عندها التأخير. ستبقى الخطة كما هي حتى تراجع التغيير وتطبقه.'),
@@ -358,22 +359,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               value: i, child: Text(original[i].title, maxLines: 1, overflow: TextOverflow.ellipsis))),
             onChanged: (value) { if (value != null) refresh(() => fromIndex = value); }),
           const SizedBox(height: 8),
-          TextField(key: const ValueKey<String>('flow-delay-minutes'), controller: delayController,
+          TextField(key: const ValueKey<String>('flow-delay-minutes'),
             keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (value) => delayText = value,
             decoration: const InputDecoration(labelText: 'مدة التأخير بالدقائق', helperText: 'من 1 إلى 720 دقيقة')),
           if (inputError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(inputError!, style: const TextStyle(color: Colors.red))),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
           FilledButton(onPressed: () {
-            final minutes = int.tryParse(delayController.text);
+            final minutes = int.tryParse(delayText);
             if (minutes == null || minutes < 1 || minutes > 720) { refresh(() => inputError = 'أدخل مدة صحيحة من 1 إلى 720 دقيقة'); return; }
             Navigator.pop(dialogContext, (fromIndex, minutes));
           }, child: const Text('مراجعة الاقتراح')),
         ],
       )),
     );
-    delayController.dispose();
     if (choice == null || !mounted) return;
     late final List<FlowTask> proposed;
     try { proposed = proposeFlowReschedule(original, choice.$1, choice.$2); }
