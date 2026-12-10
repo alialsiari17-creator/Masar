@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +28,15 @@ void main() {
     expect(remainingAt(1000, 450), 550); expect(remainingAt(1000, -1), 1000); expect(remainingAt(1000, 1600), 0);
     expect(progressOf(1000, 500), .5); expect(progressOf(1000, 0), 1); expect(progressOf(0, 0), 0);
   });
+  test('circle expansion stays within its paint box and reaches its edges', () {
+    for (final size in const [Size(360, 245), Size(360, 800)]) {
+      final maxRadius = math.sqrt(size.width * size.width + size.height * size.height) * .5;
+      expect(circleExpansionRadius(size, 0), greaterThan(0));
+      expect(circleExpansionRadius(size, 1), closeTo(maxRadius, 1e-9));
+      expect(circleExpansionRadius(size, 1), lessThanOrEqualTo(maxRadius));
+    }
+  });
+
   test('ten timer visuals retain candle and fill without spirals or waves', () {
     expect(shapeNames, hasLength(10)); expect(shapeNames, contains('الشمعة')); expect(shapeNames, contains('الامتلاء'));
     expect(shapeNames, contains('الساعة الرملية'));
@@ -83,7 +93,10 @@ void main() {
     for (var i = 0; i < shapeNames.length; i++) {
       final option = find.byKey(ValueKey<String>('timer-option-$i')); await tester.ensureVisible(option); await tester.pumpAndSettle();
       final rect = tester.getRect(option); expect(rect.top, greaterThanOrEqualTo(0), reason: shapeNames[i]);
-      expect(rect.bottom, lessThanOrEqualTo(800), reason: shapeNames[i]); await tester.tap(option); await tester.pump(const Duration(milliseconds: 50));
+      expect(rect.bottom, lessThanOrEqualTo(800), reason: shapeNames[i]);
+      expect(rect.width, greaterThanOrEqualTo(48), reason: 'touch width: ${shapeNames[i]}');
+      expect(rect.height, greaterThanOrEqualTo(48), reason: 'touch height: ${shapeNames[i]}');
+      await tester.tap(option); await tester.pump(const Duration(milliseconds: 50));
       expect(tester.getSemantics(option).hasFlag(SemanticsFlag.isSelected), isTrue, reason: 'selection: ${shapeNames[i]}');
     }
     expect(tester.takeException(), isNull); await tester.pumpWidget(const SizedBox.shrink()); semantics.dispose();

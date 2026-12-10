@@ -33,6 +33,13 @@ double progressOf(int totalMilliseconds, int leftMilliseconds) {
       .toDouble();
 }
 
+double circleExpansionRadius(Size size, double progress) {
+  final p = progress.clamp(0.0, 1.0).toDouble();
+  final minRadius = (math.min(size.width, size.height) * .02).toDouble();
+  final maxRadius = math.sqrt(size.width * size.width + size.height * size.height) * .5;
+  return (minRadius + (maxRadius - minRadius) * p).clamp(minRadius, maxRadius).toDouble();
+}
+
 
 class FlowTask {
   const FlowTask({required this.title, required this.startMinute, required this.endMinute});
@@ -692,7 +699,7 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
       const SizedBox(height: 1), AnimatedSwitcher(duration: const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
         style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1))),
       const SizedBox(height: 5),
-      SizedBox(height: widget.shapeHeight, width: double.infinity, child: art),
+      SizedBox(height: widget.visual == 10 ? 0 : widget.shapeHeight, width: double.infinity, child: art),
     ]);
   });
   @override void dispose() { _elapsed.stop(); _frame.dispose(); super.dispose(); }
@@ -708,8 +715,10 @@ class TimerShapePainter extends CustomPainter {
     final bg = Paint()..shader = const LinearGradient(begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[Color(0xFFF9FBF6),Color(0xFFEDF3E8)]).createShader(full);
     final edge = Paint()..color=const Color(0x55748A68)..style=PaintingStyle.stroke..strokeWidth=1.5..isAntiAlias=true;
     canvas.drawRect(full,bg);
+    canvas.save();
+    canvas.clipRect(full);
     switch(style) {
-      case 0: final r=math.max(w,h)*(.025+.77*p), rect=Rect.fromCircle(center:c,radius:r); final paint=Paint()..shader=const RadialGradient(colors:[lime,green]).createShader(rect); canvas.drawCircle(c,r,paint); break;
+      case 0: final r=circleExpansionRadius(size,p), rect=Rect.fromCircle(center:c,radius:r); final paint=Paint()..shader=const RadialGradient(colors:[lime,green]).createShader(rect); canvas.drawCircle(c,r,paint); break;
       case 1:
         final body=RRect.fromRectAndRadius(Rect.fromLTWH(w*.31,h*.08,w*.38,h*.82),Radius.circular(w*.08)); canvas.drawRRect(body,Paint()..color=const Color(0x33567549));
         final rem=1-p; if(rem>.005){final top=body.bottom-body.height*rem, wax=Rect.fromLTRB(body.left+2,top,body.right-2,body.bottom-2); canvas.save();canvas.clipRRect(body);canvas.drawRect(wax,Paint()..shader=const LinearGradient(colors:[gold,lime,green],begin:Alignment.topCenter,end:Alignment.bottomCenter).createShader(wax));canvas.restore();
@@ -738,6 +747,7 @@ class TimerShapePainter extends CustomPainter {
       case 10: canvas.drawRect(full,Paint()..color=const Color(0xFFF5F8F1));break;
       default: canvas.drawRect(full,Paint()..color=const Color(0xFFE9F1E1));
     }
+    canvas.restore();
   }
   @override bool shouldRepaint(covariant TimerShapePainter old)=>old.progress!=progress||old.style!=style;
 }
