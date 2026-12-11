@@ -1286,7 +1286,7 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
                 child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .10), end: Offset.zero).animate(animation), child: child)),
               child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
                 style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800,
-                  fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1)))),
+                  fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1))))),
         Expanded(child: art),
       ]);
     }
