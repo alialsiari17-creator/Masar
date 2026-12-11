@@ -12,7 +12,9 @@ class MasarPalette {
 const masarPalettes = <MasarPalette>[
   MasarPalette(ink:Color(0xFF14202B),canvas:Color(0xFFF3F7F1),panel:Color(0xFFFFFFFF),accent:Color(0xFFB7F36B),muted:Color(0xFF455A4D),highlight:Color(0xFFB7F36B),gold:Color(0xFFF4BE65),sky:Color(0xFFDCECF3)),
   MasarPalette(ink:Color(0xFF18314A),canvas:Color(0xFFF0F7FC),panel:Color(0xFFFFFFFF),accent:Color(0xFF93D9F2),muted:Color(0xFF3B586B),highlight:Color(0xFF8BD9F4),gold:Color(0xFFFFCC75),sky:Color(0xFFD7ECF8)),
-  MasarPalette(ink:Color(0xFF35232D),canvas:Color(0xFFFFF5F1),panel:Color(0xFFFFFFFF),accent:Color(0xFFFFC3A8),muted:Color(0xFF624653),highlight:Color(0xFFFFC7A8),gold:Color(0xFFFFD88D),sky:Color(0xFFE8EAF8)),
+  MasarPalette(ink:Color(0xFF2F294A),canvas:Color(0xFFF5F2FC),panel:Color(0xFFFFFFFF),accent:Color(0xFFB7A4EB),muted:Color(0xFF554E69),highlight:Color(0xFFD4C9F8),gold:Color(0xFFF2D28D),sky:Color(0xFFE6E8FA)),
+  MasarPalette(ink:Color(0xFF173E40),canvas:Color(0xFFF0F9F6),panel:Color(0xFFFFFFFF),accent:Color(0xFF86DAC5),muted:Color(0xFF375E59),highlight:Color(0xFFB1EBDD),gold:Color(0xFFF2D693),sky:Color(0xFFD4F0EC)),
+  MasarPalette(ink:Color(0xFF3E3723),canvas:Color(0xFFFCF9EF),panel:Color(0xFFFFFFFF),accent:Color(0xFFE8CC75),muted:Color(0xFF635B3E),highlight:Color(0xFFF4E5A5),gold:Color(0xFFE5BC58),sky:Color(0xFFE9F1E6)),
 ];
 final ValueNotifier<int> paletteSelection = ValueNotifier<int>(0);
 MasarPalette get activePalette => masarPalettes[paletteSelection.value.clamp(0, masarPalettes.length - 1).toInt()];
@@ -24,6 +26,7 @@ Color get muted => activePalette.muted;
 const shapeNames = <String>[
   'دائرة التمدد', 'الشمعة', 'الامتلاء', 'الساعة الرملية', 'الشروق',
   'مكعبات', 'نمو النبات', 'القمر', 'الجبل', 'النافذة',
+  'نقطة الدائرة', 'نقطة المستطيل', 'نقطة المدار',
 ];
 
 String clock(int milliseconds) {
@@ -310,6 +313,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<FlowTask> _flowTasks = [];
   DateTime _flowNow = DateTime.now();
   bool _fullScreen = false;
+  bool _shapeOnly = false;
+  final Stopwatch _syncElapsed = Stopwatch();
+  int get _liveLeft => _state == 1 ? remainingAt(_left, _syncElapsed.elapsedMilliseconds) : _left;
   bool _loaded = false;
   bool _syncing = false;
   bool _syncAgain = false;
@@ -595,6 +601,8 @@ Future<void> _openReschedule() async {
       final nextLeft = data['left'] as int? ?? 0;
       final nextTotal = data['total'] as int? ?? 0;
       final previousState = _state;
+      _syncElapsed..stop()..reset();
+      if (nextState == 1) _syncElapsed.start();
       setState(() {
         _state = nextState;
         _left = nextLeft;
@@ -607,9 +615,9 @@ Future<void> _openReschedule() async {
         _breakMinutes = data['breakMinutes'] as int? ?? _breakMinutes;
         _suggestedMinutes = data['suggestedMinutes'] as int? ?? 0;
         if (!_loaded) {
-          _visual = (data['visual'] as int? ?? 0).clamp(0, 10).toInt();
+          _visual = (data['visual'] as int? ?? 0).clamp(0, 13).toInt();
           _sound = (data['sound'] as int? ?? 0).clamp(0, 2).toInt();
-          _themeIndex = (data['themeIndex'] as int? ?? 0).clamp(0, 2).toInt();
+          _themeIndex = (data['themeIndex'] as int? ?? 0).clamp(0, 4).toInt();
           _visualSpeed = (data['visualSpeed'] as int? ?? 1).clamp(0, 2).toInt();
           _reverseVisual = data['reverseVisual'] as bool? ?? false;
           _reduceMotion = data['reduceMotion'] as bool? ?? false;
@@ -819,14 +827,14 @@ Future<void> _openPreferences() async {
     await showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
       builder: (sheetContext) => StatefulBuilder(builder: (sheetContext, updateSheet) => _sheetFrame(
         context: sheetContext, title: 'تجربة المؤقت',
-        subtitle: 'عشرة تصورات واضحة، ويمكنك إخفاء المؤثر متى شئت.',
+        subtitle: 'اختر التصميم المناسب، ويمكنك إخفاء المؤثر متى شئت.',
         children: [
           const SizedBox(height: 12),
           Text('المظهر والحركة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
           const SizedBox(height: 6),
           DropdownButtonFormField<int>(key: const ValueKey<String>('theme-palette-picker'), value: _themeIndex, isExpanded: true,
             decoration: _inputDecoration('لوحة الألوان', Icons.palette_outlined),
-            items: const [DropdownMenuItem(value:0,child:Text('أخضر مشرق')),DropdownMenuItem(value:1,child:Text('أزرق هادئ')),DropdownMenuItem(value:2,child:Text('خوخي دافئ'))],
+            items: const [DropdownMenuItem(value:0,child:Text('أخضر مشرق')),DropdownMenuItem(value:1,child:Text('أزرق هادئ')),DropdownMenuItem(value:2,child:Text('بنفسجي ناعم')),DropdownMenuItem(value:3,child:Text('فيروزي')),DropdownMenuItem(value:4,child:Text('ذهبي فاتح'))],
             onChanged:(value){if(value!=null){updateSheet(()=>_themeIndex=value);paletteSelection.value=value;unawaited(_saveSettings());}}),
           const SizedBox(height: 8),
           DropdownButtonFormField<int>(key: const ValueKey<String>('timer-motion-picker'), value: _visualSpeed, isExpanded:true,
@@ -847,18 +855,19 @@ Future<void> _openPreferences() async {
               mainAxisExtent: largeText ? 156 : (optionColumns == 1 ? 100 : 88),
             ),
             itemBuilder: (context, index) {
-              final selected = _visual == index;
+              final visualIndex = index < 10 ? index : index + 1;
+              final selected = _visual == visualIndex;
               return Semantics(
                 key: ValueKey<String>('timer-option-$index'), container: true, button: true,
                 selected: selected, label: shapeNames[index], excludeSemantics: true,
                 child: InkWell(borderRadius: BorderRadius.circular(15), onTap: () {
-                  updateSheet(() => _visual = index); unawaited(_saveSettings());
+                  updateSheet(() => _visual = visualIndex); unawaited(_saveSettings());
                 }, child: Container(padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(color: selected ? const Color(0xFFEAF4DC) : const Color(0xFFF8FAF7),
                     borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? const Color(0xFF6F9850) : const Color(0xFFE3E9E0), width: selected ? 1.5 : 1)),
                   child: Stack(fit: StackFit.expand, children: [
 Align(alignment: AlignmentDirectional.topStart, child: SizedBox(width: 42, height: 42,
-child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: index))))),
+child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: visualIndex))))),
 if (selected) Align(alignment: AlignmentDirectional.topEnd, child: Icon(Icons.check_circle_rounded, size: 20, color: const Color(0xFF557D3A))),
 PositionedDirectional(start: 0, end: 0, bottom: 0, child: Text(shapeNames[index], maxLines: largeText ? 3 : 2,
 softWrap: true, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
@@ -941,8 +950,11 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     final s = resolveFlow(_flowTasks, _flowNow.hour * 60 + _flowNow.minute);
     final stackedSlots = MediaQuery.sizeOf(context).width < 380 ||
         MediaQuery.textScalerOf(context).scale(12) >= 18;
-    Widget slot(String label, FlowTask? task, {bool active = false}) => Container(
-      constraints: const BoxConstraints(minHeight: 92),
+    Widget slot(String label, FlowTask? task, {bool active = false}) => Material(color: Colors.transparent, child: InkWell(
+      key: ValueKey<String>('flow-slot-$label'), borderRadius: BorderRadius.circular(17),
+      onTap: task == null ? null : () { _task.text = task.title; unawaited(_openSetup()); },
+      child: AnimatedContainer(duration: const Duration(milliseconds: 220),
+      constraints: BoxConstraints(minHeight: active ? 112 : 84),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
       decoration: BoxDecoration(
         color: active ? const Color(0xFFEAF4DC) : Colors.white,
@@ -967,14 +979,14 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           if (active && task.resumeNote.isNotEmpty) Text(task.resumeNote,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:muted)),
         ],
       ]),
-    );
+    )));
     final previous = slot('السابقة', s.previous);
     final current = slot('الحالية', s.current, active: true);
     final next = slot('التالية', s.next);
     final slots = stackedSlots
         ? Column(children: [previous, const SizedBox(height: 6), current, const SizedBox(height: 6), next])
         : Row(children: [Expanded(child: previous), const SizedBox(width: 5),
-            Expanded(child: current), const SizedBox(width: 5), Expanded(child: next)]);
+            Expanded(flex: 2, child: current), const SizedBox(width: 5), Expanded(child: next)]);
     return Container(
       padding: const EdgeInsets.fromLTRB(13, 13, 13, 14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(23)),
@@ -1093,7 +1105,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
               IconButton(tooltip: _fullScreen ? 'عودة' : 'عرض كامل', onPressed: () => setState(() => _fullScreen = !_fullScreen),
                 icon: Icon(_fullScreen ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
             ])),
-        SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: _visual == 10 ? 0 : h, visualSpeed: _visualSpeed,
+        SmoothTimerFace(leftMilliseconds: _liveLeft, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: _visual == 10 ? 0 : h, visualSpeed: _visualSpeed,
           reverseVisual: _reverseVisual, reduceMotion: _reduceMotion),
         Padding(padding: const EdgeInsets.fromLTRB(16, 1, 16, 14), child: Column(children: [
           Text(_activeTask.isEmpty ? 'ابدأ من الشيء الأهم' : _activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -1105,49 +1117,35 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       ]));
   }
 
-  Widget _expandedTimer() => Stack(fit: StackFit.expand, children: [
-    SmoothTimerFace(leftMilliseconds: _left, totalMilliseconds: _total, running: _state == 1,
-      visual: _visual, shapeHeight: 0, expanded: true, visualSpeed: _visualSpeed,
-      reverseVisual: _reverseVisual, reduceMotion: _reduceMotion),
-    const Positioned(top: 0, left: 0, right: 0, height: 120,
-      child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-        begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0xDFFFFFFF), Color(0x00FFFFFF)]))))),
-    const Positioned(bottom: 0, left: 0, right: 0, height: 155,
-      child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-        begin: Alignment.bottomCenter, end: Alignment.topCenter,
-        colors: [Color(0xDFFFFFFF), Color(0x00FFFFFF)]))))),
-    SafeArea(minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Column(children: [
-      LayoutBuilder(builder:(context,constraints) {
-        final compact = constraints.maxWidth < 380 ||
-            MediaQuery.textScalerOf(context).scale(12) >= 18;
-        final title = Text('مساحة تركيزك', maxLines:2, overflow:TextOverflow.ellipsis,
-          style:TextStyle(color:ink,fontSize:16,fontWeight:FontWeight.w800));
-        final status = Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),
-          decoration:BoxDecoration(color:Colors.white.withAlpha(235),borderRadius:BorderRadius.circular(30)),
-          child:Text(_statusLabel,style:TextStyle(color:Color(0xFF486339),fontSize:10,fontWeight:FontWeight.w700)));
-        final back = IconButton(tooltip:'عودة',onPressed:()=>setState(()=>_fullScreen=false),
-          icon:Icon(Icons.close_fullscreen_rounded,color:ink,size:20),visualDensity:VisualDensity.compact);
-        if (compact) {
-          return Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,
-            children:[Row(children:[Expanded(child:title),back]),
-              Align(alignment:AlignmentDirectional.centerStart,child:status)]);
-        }
-        return Row(children:[Expanded(child:title),status,back]);
-      }),
-      const Spacer(),
-      if (_activeTask.isNotEmpty) Container(margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(color: Colors.white.withAlpha(235), borderRadius: BorderRadius.circular(18)),
-        child: Text(_activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700))),
-      Container(padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
-        decoration: BoxDecoration(color: Colors.white.withAlpha(242), borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0x33738478)),
-          boxShadow: const [BoxShadow(color: Color(0x1A14202B), blurRadius: 18, offset: Offset(0, 6))]),
-        child: _controls()),
-    ])),
-  ]);
+  Widget _expandedTimer() => SafeArea(
+    minimum: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+    child: _shapeOnly
+      ? GestureDetector(
+          key: const ValueKey<String>('shape-only-exit'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _shapeOnly = false),
+          child: Semantics(button: true, label: 'اضغط لإظهار عناصر التحكم',
+            child: SmoothTimerFace(leftMilliseconds: _liveLeft, totalMilliseconds: _total,
+              running: _state == 1, visual: _visual, shapeHeight: 0, expanded: true,
+              shapeOnly: true, visualSpeed: _visualSpeed, reverseVisual: _reverseVisual,
+              reduceMotion: _reduceMotion)))
+      : Column(children: [
+          Row(children: [
+            Expanded(child: Text('مساحة تركيزك', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
+            IconButton(tooltip: 'الشكل فقط', onPressed: () => setState(() => _shapeOnly = true),
+              icon: Icon(Icons.visibility_off_outlined, color: ink)),
+            IconButton(tooltip: 'عودة', onPressed: () => setState(() => _fullScreen = false),
+              icon: Icon(Icons.close_fullscreen_rounded, color: ink)),
+          ]),
+          Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(20),
+            child: SmoothTimerFace(leftMilliseconds: _liveLeft, totalMilliseconds: _total,
+              running: _state == 1, visual: _visual, shapeHeight: 0, expanded: true,
+              visualSpeed: _visualSpeed, reverseVisual: _reverseVisual, reduceMotion: _reduceMotion))),
+          const SizedBox(height: 8),
+          _controls(),
+        ]),
+  );
 
 
   Widget _controls() {
@@ -1215,8 +1213,8 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !_focus || _state != 1,
-    onPopInvokedWithResult: (didPop, result) { if (!didPop) unawaited(_confirmAndLeave()); },
+    canPop: !_fullScreen && (!_focus || _state != 1),
+    onPopInvokedWithResult: (didPop, result) { if (!didPop) { if (_shapeOnly) { setState(() => _shapeOnly = false); } else if (_fullScreen) { setState(() => _fullScreen = false); } else { unawaited(_confirmAndLeave()); } } },
     child: Scaffold(
       extendBody: _fullScreen,
       body: _fullScreen ? _expandedTimer() : SafeArea(bottom: false, child: Column(children: [
@@ -1225,9 +1223,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           Text('خُذ وقتك، وابدأ بهدوء', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
           const SizedBox(height: 4), Text('مساحة بسيطة لعملٍ واحد في كل مرة', style: TextStyle(fontSize: 13, color: muted)),
           const SizedBox(height: 13), _timerPanel(MediaQuery.sizeOf(context).height),
-          const SizedBox(height: 14), _flowPanel(), const SizedBox(height: 12),
-          Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17)),
-            child: Text('الأزرار في مساحة آمنة فوق شريط النظام', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12))),
+          const SizedBox(height: 14), _flowPanel(),
         ])),
       ])),
       bottomNavigationBar: _fullScreen ? null : SafeArea(top: false, minimum: const EdgeInsets.only(bottom: 4),
@@ -1250,9 +1246,9 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
 }
 
 class SmoothTimerFace extends StatefulWidget {
-  const SmoothTimerFace({super.key, required this.leftMilliseconds, required this.totalMilliseconds, required this.running, required this.visual, required this.shapeHeight, this.expanded = false, this.visualSpeed = 1, this.reverseVisual = false, this.reduceMotion = false});
+  const SmoothTimerFace({super.key, required this.leftMilliseconds, required this.totalMilliseconds, required this.running, required this.visual, required this.shapeHeight, this.expanded = false, this.shapeOnly = false, this.visualSpeed = 1, this.reverseVisual = false, this.reduceMotion = false});
   final int leftMilliseconds, totalMilliseconds; final bool running; final int visual; final double shapeHeight; final bool expanded;
-  final int visualSpeed; final bool reverseVisual, reduceMotion;
+  final int visualSpeed; final bool reverseVisual, reduceMotion, shapeOnly;
   @override State<SmoothTimerFace> createState() => _SmoothTimerFaceState();
 }
 class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProviderStateMixin {
@@ -1268,17 +1264,14 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
     final size = MediaQuery.sizeOf(context).width < 360 ? 34.0 : 42.0;
     final art = CustomPaint(painter: TimerShapePainter(progress: paintedProgress, style: widget.visual), child: const SizedBox.expand());
     if (widget.expanded) {
-      return Stack(fit: StackFit.expand, children: [art,
-        Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          decoration: BoxDecoration(color: Colors.white.withAlpha(238), borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0x40738478)),
-            boxShadow: const [BoxShadow(color: Color(0x1A14202B), blurRadius: 24, offset: Offset(0, 8))]),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('الوقت المتبقي', style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 2),
-            AnimatedSwitcher(duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
-              style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1))),
-          ]))),
+      if (widget.shapeOnly) return art;
+      return Column(children: [
+        Padding(padding: const EdgeInsets.symmetric(vertical: 6), child:
+          AnimatedSwitcher(duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 160),
+            child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
+              style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1)))),
+        Expanded(child: art),
       ]);
     }
     return Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1332,6 +1325,30 @@ class TimerShapePainter extends CustomPainter {
         canvas.drawRect(full,Paint()..color=const Color(0xFFE5EDF0));const cols=4,rows=2;final gap=math.max(4.0,math.min(w,h)*.025),px=w*.09,py=h*.1,cw=(w-2*px-gap*(cols-1))/cols,ch=(h-2*py-gap)/rows,count=(p*cols*rows).round();
         for(var i=0;i<cols*rows;i++){final rect=Rect.fromLTWH(px+(i%cols)*(cw+gap),py+(i~/cols)*(ch+gap),cw,ch);canvas.drawRRect(RRect.fromRectAndRadius(rect,const Radius.circular(5)),Paint()..color=i<count?gold:const Color(0xFFD2DDE0));}canvas.drawRRect(RRect.fromRectAndRadius(full,const Radius.circular(16)),edge);break;
       case 10: canvas.drawRect(full,Paint()..color=const Color(0xFFF5F8F1));break;
+      case 11:
+      case 12:
+      case 13:
+        final margin=math.min(w,h)*.09;
+        final area=Rect.fromLTRB(margin,margin,w-margin,h-margin);
+        final path=Path();
+        if(style==11){
+          final r=math.min(area.width,area.height)*.46;
+          path.addOval(Rect.fromCircle(center:c,radius:r));
+        } else if(style==12){
+          path.addRRect(RRect.fromRectAndRadius(area,Radius.circular(math.min(w,h)*.08)));
+        } else {
+          path.addOval(Rect.fromCenter(center:c,width:area.width*.9,height:area.height*.67));
+        }
+        final rail=Paint()..color=green.withAlpha(75)..style=PaintingStyle.stroke..strokeWidth=math.max(2.0,math.min(w,h)*.012);
+        canvas.drawPath(path,rail);
+        final metric=path.computeMetrics().first;
+        final tangent=metric.getTangentForOffset(metric.length*p.clamp(0.0,.999999));
+        if(tangent!=null){
+          final radius=math.max(4.0,math.min(w,h)*.035);
+          canvas.drawCircle(tangent.position,radius*1.65,Paint()..color=green.withAlpha(45));
+          canvas.drawCircle(tangent.position,radius,Paint()..color=green);
+        }
+        break;
       default: canvas.drawRect(full,Paint()..color=const Color(0xFFE9F1E1));
     }
     canvas.restore();

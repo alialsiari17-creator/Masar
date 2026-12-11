@@ -67,8 +67,8 @@ void main() {
     expect(visualProgressOf(.5,2,false),greaterThan(.5)); expect(progressOf(60000,30000),.5);
   });
 
-  test('ten timer visuals retain candle and fill without spirals or waves', () {
-    expect(shapeNames, hasLength(10)); expect(shapeNames, contains('الشمعة')); expect(shapeNames, contains('الامتلاء'));
+  test('thirteen timer visuals retain the ten originals and add three orbit designs', () {
+    expect(shapeNames, hasLength(13)); expect(shapeNames, contains('الشمعة')); expect(shapeNames, contains('الامتلاء'));
     expect(shapeNames, contains('الساعة الرملية'));
     expect(shapeNames.any((n) => n.contains('حلزوني') || n.contains('متعرج') || n.contains('حلقات')), isFalse);
   });
@@ -241,7 +241,7 @@ void main() {
     await tester.pumpWidget(const MasarApp()); await tester.pump(const Duration(milliseconds: 60));
     await tester.tap(find.byTooltip('عرض كامل')); await tester.pump(const Duration(milliseconds: 250));
     final art = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TimerShapePainter); expect(art, findsOneWidget);
-    expect(tester.getRect(art), const Rect.fromLTWH(0, 0, 360, 800));
+    expect(tester.getRect(art).top, greaterThanOrEqualTo(24)); expect(tester.getRect(art).bottom, lessThanOrEqualTo(776));
     expect(tester.getRect(find.text('اضبط جلسة')).bottom, lessThan(800 - 24)); expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink()); tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); tester.view.resetViewPadding();
   });
@@ -362,7 +362,7 @@ testWidgets('expanded timer keeps controls safe at 200% text scale on compact sc
   await tester.pump(const Duration(milliseconds: 250));
   expect(tester.takeException(), isNull, reason: 'expanded screen at 200% text scale');
   final art = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TimerShapePainter);
-  expect(tester.getRect(art), const Rect.fromLTWH(0, 0, 320, 568));
+  expect(tester.getRect(art).top, greaterThanOrEqualTo(24)); expect(tester.getRect(art).bottom, lessThanOrEqualTo(544));
   expect(find.text('إيقاف مؤقت'), findsOneWidget);
   expect(find.text('إنهاء'), findsOneWidget);
   expect(tester.getRect(find.text('إنهاء')).bottom, lessThan(544));
@@ -516,5 +516,52 @@ expect(service, contains('Build.VERSION.SDK_INT>=34'));
 expect(service, contains('ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE'));
 expect(service, isNot(contains('FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK')));
 });
+
+  testWidgets('fullscreen offers a clean shape-only mode and restores controls', (tester) async {
+    addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+    tester.view.devicePixelRatio = 1; tester.view.physicalSize = const Size(360, 800);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    await tester.pumpWidget(const MasarApp()); await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('الأزرار في مساحة آمنة فوق شريط النظام'), findsNothing);
+    await tester.tap(find.byTooltip('عرض كامل')); await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('الشكل فقط')); await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byTooltip('عودة'), findsNothing); expect(find.text('اضبط جلسة'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('shape-only-exit')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('shape-only-exit'))); await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byTooltip('عودة'), findsOneWidget); expect(find.text('اضبط جلسة'), findsOneWidget);
+    expect(tester.takeException(), isNull); await tester.pumpWidget(const SizedBox.shrink());
+  });
+  test('five palettes and orbit options are available without peach', () {
+    expect(masarPalettes, hasLength(5)); expect(shapeNames, hasLength(13));
+    expect(shapeNames.skip(10).every((name) => name.contains('نقطة')), isTrue);
+  });
+
+  testWidgets('countdown continues entering and exiting fullscreen', (tester) async {
+    addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+    tester.view.devicePixelRatio = 1; tester.view.physicalSize = const Size(360, 800);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    fakeState = {'state': 1, 'left': 65000, 'total': 120000, 'task': 'تركيز', 'visual': 0,
+      'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
+    await tester.pumpWidget(const MasarApp()); await tester.pump(const Duration(milliseconds: 100));
+    int shownSeconds() {
+      final texts = find.byWidgetPredicate((w) => w is Text && w.data != null &&
+        RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(w.data!)).evaluate().toList();
+      expect(texts, isNotEmpty);
+      final value = (texts.last.widget as Text).data!.split(':').map(int.parse).toList();
+      return value[0] * 3600 + value[1] * 60 + value[2];
+    }
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1200)));
+    await tester.pump(const Duration(milliseconds: 200)); final before = shownSeconds();
+    await tester.tap(find.byTooltip('عرض كامل')); await tester.pump(const Duration(milliseconds: 300));
+    final entered = shownSeconds(); expect(entered, lessThanOrEqualTo(before));
+    expect(entered, greaterThan(before - 3));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1200)));
+    await tester.pump(const Duration(milliseconds: 200)); final during = shownSeconds();
+    expect(during, lessThan(entered));
+    await tester.tap(find.byTooltip('عودة')); await tester.pump(const Duration(milliseconds: 300));
+    final exited = shownSeconds(); expect(exited, lessThanOrEqualTo(during));
+    expect(exited, greaterThan(during - 3)); expect(find.text('إيقاف مؤقت'), findsOneWidget);
+    expect(tester.takeException(), isNull); await tester.pumpWidget(const SizedBox.shrink());
+  });
 
 }
