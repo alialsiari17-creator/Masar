@@ -588,7 +588,7 @@ expect(service, isNot(contains('FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK')));
     expect(find.byTooltip('عودة'), findsOneWidget); expect(find.text('اضبط جلسة'), findsOneWidget);
     expect(tester.takeException(), isNull); await tester.pumpWidget(const SizedBox.shrink());
   });
-  test('Android reduced-motion setting disables screen and title transitions', (tester) async {
+  testWidgets('Android reduced-motion setting disables screen and title transitions', (WidgetTester tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
