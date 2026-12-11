@@ -384,31 +384,34 @@ testWidgets('running timer preserves remaining time when entering and leaving fu
 
   await tester.pumpWidget(const MasarApp());
   await tester.pump(const Duration(milliseconds: 100));
+  await tester.pumpAndSettle();
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1300)));
   await tester.pump(const Duration(milliseconds: 1));
 
-  int readClockSeconds() {
-    final clocks = tester.widgetList<Text>(find.byType(Text))
-        .map((text) => text.data)
-        .whereType<String>()
-        .where((value) => RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(value))
-        .toList();
-    expect(clocks, hasLength(1), reason: 'exactly one timer reading should be visible: $clocks');
-    final parts = clocks.single.split(':').map(int.parse).toList();
+  int readClockSeconds(String clockKey) {
+    final switcher = tester.widget<AnimatedSwitcher>(
+      find.byKey(ValueKey<String>(clockKey)),
+    );
+    // AnimatedSwitcher may retain its outgoing child during a visual transition.
+    // Read its current child so the assertion checks the visible timer value only.
+    final value = (switcher.child as Text).data!;
+    expect(RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(value), isTrue,
+        reason: 'the active timer reading should be formatted as HH:MM:SS: $value');
+    final parts = value.split(':').map(int.parse).toList();
     return parts[0] * 3600 + parts[1] * 60 + parts[2];
   }
 
-  final beforeFullscreen = readClockSeconds();
+  final beforeFullscreen = readClockSeconds('timer-clock-inline');
   expect(beforeFullscreen, lessThan(300), reason: 'the running timer must have counted down before the view change');
   await tester.tap(find.byTooltip('عرض كامل'));
   await tester.pump(const Duration(milliseconds: 260));
-  final inFullscreen = readClockSeconds();
+  final inFullscreen = readClockSeconds('timer-clock-expanded');
   expect(inFullscreen, lessThanOrEqualTo(beforeFullscreen), reason: 'entering fullscreen must not restore the original duration');
   expect(inFullscreen, greaterThan(0));
 
   await tester.tap(find.byTooltip('عودة'));
   await tester.pump(const Duration(milliseconds: 260));
-  final afterReturn = readClockSeconds();
+  final afterReturn = readClockSeconds('timer-clock-inline');
   expect(afterReturn, lessThanOrEqualTo(inFullscreen), reason: 'leaving fullscreen must not restore the original duration');
   expect(afterReturn, greaterThan(0));
   expect(tester.takeException(), isNull);

@@ -1280,6 +1280,7 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
               border: Border.all(color: const Color(0x33738478)),
               boxShadow: const [BoxShadow(color: Color(0x1714202B), blurRadius: 14, offset: Offset(0, 4))]),
             child: AnimatedSwitcher(
+              key: const ValueKey<String>('timer-clock-expanded'),
               duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 190),
               switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) => FadeTransition(opacity: animation,
@@ -1292,7 +1293,7 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
     }
     return Column(mainAxisSize: MainAxisSize.min, children: [
       const SizedBox(height: 4), Text('الوقت المتبقي', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w600)),
-      const SizedBox(height: 1), AnimatedSwitcher(duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
+      const SizedBox(height: 1), AnimatedSwitcher(key: const ValueKey<String>('timer-clock-inline'), duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 160), child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
         style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1))),
       const SizedBox(height: 5),
       SizedBox(height: widget.visual == 10 ? 0 : widget.shapeHeight, width: double.infinity, child: art),
