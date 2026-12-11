@@ -636,4 +636,34 @@ expect(service, isNot(contains('FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK')));
     expect(shapeNames.skip(10).every((name) => name.contains('نقطة')), isTrue);
   });
 
+
+  testWidgets('timer artwork advances smoothly while the digital clock updates once per second', (tester) async {
+    addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    fakeState = {'state': 1, 'left': 300000, 'total': 300000, 'task': 'قراءة',
+      'visual': 0, 'sound': 0, 'tick': false, 'focus': false, 'interval': 0,
+      'reduceMotion': false};
+
+    await tester.pumpWidget(const MasarApp());
+    await tester.pump(const Duration(milliseconds: 150));
+    final art = find.byKey(const ValueKey<String>('timer-art-inline'));
+    final firstProgress = (tester.widget<CustomPaint>(art).painter as TimerShapePainter).progress;
+    expect(find.text('00:05:00'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 250));
+    final nextProgress = (tester.widget<CustomPaint>(art).painter as TimerShapePainter).progress;
+    expect(nextProgress, greaterThan(firstProgress), reason: 'the artwork should keep moving between digit changes');
+    expect(find.text('00:05:00'), findsOneWidget, reason: 'digits should not rebuild on every animation frame');
+
+    await tester.pump(const Duration(milliseconds: 850));
+    final clockSwitcher = tester.widget<AnimatedSwitcher>(
+      find.byKey(const ValueKey<String>('timer-clock-inline')),
+    );
+    expect((clockSwitcher.child as Text).data, '00:04:59');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 }
