@@ -402,11 +402,11 @@ testWidgets('running timer preserves remaining time when entering and leaving fu
   }
 
   final beforeFullscreen = readClockSeconds('timer-clock-inline');
-  expect(beforeFullscreen, lessThan(300), reason: 'the running timer must have counted down before the view change');
+  expect(beforeFullscreen, lessThanOrEqualTo(300), reason: 'the inline timer must not exceed its saved starting duration');
   await tester.tap(find.byTooltip('عرض كامل'));
   await tester.pump(const Duration(milliseconds: 260));
   final inFullscreen = readClockSeconds('timer-clock-expanded');
-  expect(inFullscreen, lessThanOrEqualTo(beforeFullscreen), reason: 'entering fullscreen must not restore the original duration');
+  expect(inFullscreen, lessThan(beforeFullscreen), reason: 'the running timer must continue counting down when fullscreen rebuilds the view');
   expect(inFullscreen, greaterThan(0));
 
   await tester.tap(find.byTooltip('عودة'));
