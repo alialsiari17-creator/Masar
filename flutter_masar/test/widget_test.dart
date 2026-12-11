@@ -26,15 +26,25 @@ void main() {
   String? fakeFlowFileImport;
   final exportedFlowFiles = <String>[];
   final savedFlowData = <String>[];
+  final savedSettings = <Map<String, dynamic>>[];
   setUp(() {
+    paletteSelection.value = 0;
+    highContrastSelection.value = false;
+    savedSettings.clear();
     fakeFlowData = '[]';
     fakeFlowFileImport = null;
     exportedFlowFiles.clear();
     savedFlowData.clear();
     fakeState = {'state': 0, 'left': 0, 'total': 0, 'task': '', 'visual': 0,
-      'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
+      'sound': 0, 'tick': false, 'focus': false, 'interval': 0, 'highContrast': false};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'settings') {
+          final settings = Map<String, dynamic>.from(call.arguments as Map);
+          savedSettings.add(settings);
+          fakeState.addAll(settings);
+          return null;
+        }
         if (call.method == 'state') return Map<String, dynamic>.from(fakeState);
         if (call.method == 'flowList') return fakeFlowData;
         if (call.method == 'flowSave') { savedFlowData.add((call.arguments as Map)['json'] as String); return true; }
@@ -578,6 +588,49 @@ expect(service, isNot(contains('FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK')));
     expect(find.byTooltip('عودة'), findsOneWidget); expect(find.text('اضبط جلسة'), findsOneWidget);
     expect(tester.takeException(), isNull); await tester.pumpWidget(const SizedBox.shrink());
   });
+  test('Android reduced-motion setting disables screen and title transitions', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(const MasarApp());
+    await tester.pump(const Duration(milliseconds: 80));
+    final screenSwitcher = tester.widget<AnimatedSwitcher>(
+      find.byKey(const ValueKey<String>('screen-transition')),
+    );
+    expect(screenSwitcher.duration, Duration.zero);
+    expect(shouldReduceMotion(userPreference: false, systemPreference: true), isTrue);
+    expect(accessibleMotionDuration(const Duration(milliseconds: 180),
+      userPreference: false, systemPreference: true), Duration.zero);
+    expect(accessibleMotionDuration(const Duration(milliseconds: 180),
+      userPreference: true, systemPreference: false), Duration.zero);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('high contrast is saved and restored from Android preferences', (tester) async {
+    addTearDown(() { tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpWidget(const MasarApp());
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byTooltip('الإعدادات'));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey<String>('high-contrast-setting'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(highContrastSelection.value, isTrue);
+    expect(fakeState['highContrast'], isTrue);
+    expect(savedSettings.last['highContrast'], isTrue);
+    expect(ink, const Color(0xFF101010));
+    expect(muted, const Color(0xFF303030));
+    expect(canvasColor, Colors.white);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const MasarApp());
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(highContrastSelection.value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   test('five palettes and orbit options are available without peach', () {
     expect(masarPalettes, hasLength(5)); expect(shapeNames, hasLength(13));
     expect(shapeNames.skip(10).every((name) => name.contains('نقطة')), isTrue);

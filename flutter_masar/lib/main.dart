@@ -17,12 +17,13 @@ const masarPalettes = <MasarPalette>[
   MasarPalette(ink:Color(0xFF3E3723),canvas:Color(0xFFFCF9EF),panel:Color(0xFFFFFFFF),accent:Color(0xFFE8CC75),muted:Color(0xFF635B3E),highlight:Color(0xFFF4E5A5),gold:Color(0xFFE5BC58),sky:Color(0xFFE9F1E6)),
 ];
 final ValueNotifier<int> paletteSelection = ValueNotifier<int>(0);
+final ValueNotifier<bool> highContrastSelection = ValueNotifier<bool>(false);
 MasarPalette get activePalette => masarPalettes[paletteSelection.value.clamp(0, masarPalettes.length - 1).toInt()];
-Color get ink => activePalette.ink;
-Color get canvasColor => activePalette.canvas;
-Color get panelColor => activePalette.panel;
-Color get mint => activePalette.accent;
-Color get muted => activePalette.muted;
+Color get ink => highContrastSelection.value ? const Color(0xFF101010) : activePalette.ink;
+Color get canvasColor => highContrastSelection.value ? Colors.white : activePalette.canvas;
+Color get panelColor => highContrastSelection.value ? Colors.white : activePalette.panel;
+Color get mint => highContrastSelection.value ? const Color(0xFF155724) : activePalette.accent;
+Color get muted => highContrastSelection.value ? const Color(0xFF303030) : activePalette.muted;
 const shapeNames = <String>[
   'دائرة التمدد', 'الشمعة', 'الامتلاء', 'الساعة الرملية', 'الشروق',
   'مكعبات', 'نمو النبات', 'القمر', 'الجبل', 'النافذة',
@@ -60,6 +61,15 @@ double visualProgressOf(double timerProgress, int speedIndex, bool reversed) {
   final eased = math.pow(p, exponent).toDouble().clamp(0.0, 1.0).toDouble();
   return reversed ? 1.0 - eased : eased;
 }
+
+bool shouldReduceMotion({required bool userPreference, required bool systemPreference}) =>
+    userPreference || systemPreference;
+
+Duration accessibleMotionDuration(Duration normal, {
+  required bool userPreference,
+  required bool systemPreference,
+}) => shouldReduceMotion(userPreference: userPreference, systemPreference: systemPreference)
+    ? Duration.zero : normal;
 
 
 class FlowTask {
@@ -193,15 +203,20 @@ class MasarApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: paletteSelection,
-    builder: (context, themeIndex, _) => MaterialApp(
-      title: 'Masar', debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'), supportedLocales: const [Locale('ar')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: activePalette.accent, brightness: Brightness.light),
-        scaffoldBackgroundColor: activePalette.canvas, fontFamily: 'sans-serif',
-        textTheme: TextTheme(bodyMedium: TextStyle(color: ink), titleMedium: TextStyle(color: ink, fontWeight: FontWeight.w700))),
-      home: const HomeScreen(),
+    builder: (context, themeIndex, _) => ValueListenableBuilder<bool>(
+      valueListenable: highContrastSelection,
+      builder: (context, highContrast, _) => MaterialApp(
+        title: 'Masar', debugShowCheckedModeBanner: false,
+        locale: const Locale('ar'), supportedLocales: const [Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: ThemeData(useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: highContrast ? const Color(0xFF155724) : activePalette.accent,
+            brightness: Brightness.light),
+          scaffoldBackgroundColor: canvasColor, fontFamily: 'sans-serif',
+          textTheme: TextTheme(bodyMedium: TextStyle(color: ink), titleMedium: TextStyle(color: ink, fontWeight: FontWeight.w700))),
+        home: const HomeScreen(),
+      ),
     ),
   );
 }
@@ -326,6 +341,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _sound = 0;
   int _themeIndex = 0, _visualSpeed = 1, _startTone = 0, _endTone = 1;
   bool _reverseVisual = false, _reduceMotion = false, _haptic = true;
+  bool _highContrast = false;
   bool _tick = false;
   bool _focus = false;
   bool _interruptionActive = false;
@@ -624,6 +640,8 @@ Future<void> _openReschedule() async {
           _startTone = (data['startTone'] as int? ?? 0).clamp(0, 2).toInt();
           _endTone = (data['endTone'] as int? ?? 1).clamp(0, 2).toInt();
           _haptic = data['haptic'] as bool? ?? true;
+          _highContrast = data['highContrast'] as bool? ?? false;
+          highContrastSelection.value = _highContrast;
           paletteSelection.value = _themeIndex;
           _tick = data['tick'] as bool? ?? false;
           _focus = data['focus'] as bool? ?? false;
@@ -678,6 +696,7 @@ Future<void> _openReschedule() async {
   Future<bool> _saveSettings() => _invoke('settings', {
         'visual': _visual, 'sound': _sound, 'themeIndex': _themeIndex,
         'visualSpeed': _visualSpeed, 'reverseVisual': _reverseVisual, 'reduceMotion': _reduceMotion,
+        'highContrast': _highContrast,
         'startTone': _startTone, 'endTone': _endTone, 'haptic': _haptic,
         'tick': _tick,
         'focus': _focus,
@@ -787,7 +806,7 @@ Future<void> _openReschedule() async {
     );
   }
 
-  Widget _settingsSwitch({required String title, required String subtitle, required bool value, required ValueChanged<bool> onChanged}) =>
+  Widget _settingsSwitch({required String title, required String subtitle, required bool value, required ValueChanged<bool> onChanged, String? controlKey}) =>
 Padding(
   padding: const EdgeInsets.symmetric(vertical: 7),
   child: MergeSemantics(
@@ -805,7 +824,7 @@ Padding(
                 style: TextStyle(color: muted, fontSize: 12)),
           ],
         );
-        final control = Switch(value: value, onChanged: onChanged);
+        final control = Switch(key: controlKey == null ? null : ValueKey<String>(controlKey), value: value, onChanged: onChanged);
         if (stackControl) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -843,6 +862,9 @@ Future<void> _openPreferences() async {
             onChanged:(value){if(value!=null){updateSheet(()=>_visualSpeed=value);unawaited(_saveSettings());}}),
           _settingsSwitch(title:'عكس اتجاه التقدم المرئي',subtitle:'لا يغيّر مدة المؤقت الفعلية',value:_reverseVisual,onChanged:(value){updateSheet(()=>_reverseVisual=value);unawaited(_saveSettings());}),
           _settingsSwitch(title:'تقليل حركة الرسم',subtitle:'يحدّث العرض على فواصل أهدأ',value:_reduceMotion,onChanged:(value){updateSheet(()=>_reduceMotion=value);unawaited(_saveSettings());}),
+          _settingsSwitch(title:'تباين أعلى', subtitle:'نص أوضح وخلفية أفتح؛ يُحفظ على هذا الجهاز', value: _highContrast,
+            controlKey: 'high-contrast-setting',
+            onChanged: (value) { setState(() => _highContrast = value); updateSheet(() => _highContrast = value); highContrastSelection.value = value; unawaited(_saveSettings()); }),
           const SizedBox(height: 15),
           Text('اختر شكل المؤقت', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink)),
           const SizedBox(height: 9),
@@ -948,10 +970,19 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
 
   Widget _flowPanel() {
     final s = resolveFlow(_flowTasks, _flowNow.hour * 60 + _flowNow.minute);
+    final motionOff = shouldReduceMotion(
+      userPreference: _reduceMotion,
+      systemPreference: MediaQuery.of(context).disableAnimations,
+    );
     final stackedSlots = MediaQuery.sizeOf(context).width < 380 ||
         MediaQuery.textScalerOf(context).scale(12) >= 18;
+    Widget flowTitle(String label, String? title) => Text(title ?? '—',
+      key: ValueKey<String>('flow-title-$label-${title ?? ''}'), maxLines: 2,
+      overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+      style: TextStyle(fontSize: label == 'الحالية' ? 12 : 11, color: ink,
+        fontWeight: FontWeight.w700, height: 1.25));
     Widget slot(String label, FlowTask? task, {bool active = false}) => AnimatedContainer(
-      duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic,
+      duration: motionOff ? Duration.zero : const Duration(milliseconds: 240), curve: Curves.easeOutCubic,
       constraints: BoxConstraints(minHeight: active ? 112 : 84),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
       decoration: BoxDecoration(
@@ -966,9 +997,14 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
         Text(label, textAlign: TextAlign.center,
           style: TextStyle(fontSize: 10, color: active ? const Color(0xFF557D3A) : muted, fontWeight: FontWeight.w700)),
         const SizedBox(height: 5),
-        Text(task?.title ?? '—', maxLines: 2, overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: active ? 12 : 11, color: ink, fontWeight: FontWeight.w700, height: 1.25)),
+        if (active)
+          AnimatedSwitcher(
+            key: const ValueKey<String>('flow-current-title-transition'),
+            duration: motionOff ? Duration.zero : const Duration(milliseconds: 180),
+            transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+            child: flowTitle(label, task?.title),
+          )
+        else flowTitle(label, task?.title),
         if (task != null) ...[
           const SizedBox(height: 4),
           Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',
@@ -1104,7 +1140,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
                 icon: Icon(_fullScreen ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, color: ink, size: 20), visualDensity: VisualDensity.compact),
             ])),
         SmoothTimerFace(leftMilliseconds: _liveLeft, totalMilliseconds: _total, running: _state == 1, visual: _visual, shapeHeight: _visual == 10 ? 0 : h, visualSpeed: _visualSpeed,
-          reverseVisual: _reverseVisual, reduceMotion: _reduceMotion),
+          reverseVisual: _reverseVisual, reduceMotion: shouldReduceMotion(userPreference: _reduceMotion, systemPreference: MediaQuery.of(context).disableAnimations)),
         Padding(padding: const EdgeInsets.fromLTRB(16, 1, 16, 14), child: Column(children: [
           Text(_activeTask.isEmpty ? 'ابدأ من الشيء الأهم' : _activeTask, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w800)),
@@ -1126,7 +1162,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
             child: SmoothTimerFace(leftMilliseconds: _liveLeft, totalMilliseconds: _total,
               running: _state == 1, visual: _visual, shapeHeight: 0, expanded: true,
               shapeOnly: true, visualSpeed: _visualSpeed, reverseVisual: _reverseVisual,
-              reduceMotion: _reduceMotion)))
+              reduceMotion: shouldReduceMotion(userPreference: _reduceMotion, systemPreference: MediaQuery.of(context).disableAnimations))))
       : Column(children: [
           Row(children: [
             Expanded(child: Text('مساحة تركيزك', maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -1139,7 +1175,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(20),
             child: SmoothTimerFace(leftMilliseconds: _liveLeft, totalMilliseconds: _total,
               running: _state == 1, visual: _visual, shapeHeight: 0, expanded: true,
-              visualSpeed: _visualSpeed, reverseVisual: _reverseVisual, reduceMotion: _reduceMotion))),
+              visualSpeed: _visualSpeed, reverseVisual: _reverseVisual, reduceMotion: shouldReduceMotion(userPreference: _reduceMotion, systemPreference: MediaQuery.of(context).disableAnimations)))),
           const SizedBox(height: 8),
           _controls(),
         ]),
@@ -1216,7 +1252,9 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     child: Scaffold(
       extendBody: _fullScreen,
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
+        key: const ValueKey<String>('screen-transition'),
+        duration: accessibleMotionDuration(const Duration(milliseconds: 220),
+          userPreference: _reduceMotion, systemPreference: MediaQuery.of(context).disableAnimations),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
         transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
