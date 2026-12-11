@@ -114,6 +114,17 @@ void main() {
     expect(at.previous?.title, 'بداية اليوم'); expect(at.current?.title, 'تركيز'); expect(at.next?.title, 'استراحة');
     final after = resolveFlow(tasks, 660); expect(after.current, isNull); expect(after.previous?.title, 'استراحة'); expect(after.next, isNull);
   });
+  test('Flow session preparation derives remaining time and first incomplete step', () {
+    const task = FlowTask(title: 'كتابة', startMinute: 540, endMinute: 600,
+      subtasks: ['مسودة', 'مراجعة', 'تدقيق'], completedSubtasks: [true, false, false]);
+    expect(remainingFlowMinutes(task, 555), 45);
+    expect(remainingFlowMinutes(task, 600), 0);
+    expect(firstIncompleteFlowStep(task), 'مراجعة');
+    const done = FlowTask(title: 'مكتملة', startMinute: 540, endMinute: 600,
+      subtasks: ['أ', 'ب'], completedSubtasks: [true, true]);
+    expect(firstIncompleteFlowStep(done), '');
+  });
+
   test('Flow delay proposals shift selected and later tasks and preserve details', () {
     const tasks = [
       FlowTask(title: 'الأولى', startMinute: 480, endMinute: 540),
@@ -293,6 +304,36 @@ void main() {
     tester.view.resetDevicePixelRatio();
     tester.view.resetViewPadding();
   });
+  testWidgets('current Flow task prepares a reviewable session without starting it', (tester) async {
+    addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    const task = FlowTask(title: 'جلسة قراءة', startMinute: 0, endMinute: 1440,
+      subtasks: ['تمهيد', 'قراءة الفصل', 'مراجعة'],
+      completedSubtasks: [true, false, false], resumeNote: 'ابدأ عند القسم الثالث');
+    fakeFlowData = jsonEncode([task.toJson()]);
+    fakeState = {'state': 0, 'left': 0, 'total': 0, 'task': '', 'visual': 0,
+      'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
+    await tester.pumpWidget(const MasarApp());
+    await tester.pumpAndSettle();
+    final setup = find.byKey(const ValueKey<String>('flow-current-session-setup'));
+    await tester.ensureVisible(setup);
+    expect(setup, findsOneWidget);
+    await tester.tap(setup);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byKey(const ValueKey<String>('session-task-title'))).controller!.text, 'جلسة قراءة');
+    final minutes = int.parse(tester.widget<TextField>(find.byKey(const ValueKey<String>('session-duration-minutes'))).controller!.text);
+    expect(minutes, inInclusiveRange(1, 1440));
+    expect(tester.widget<TextField>(find.byKey(const ValueKey<String>('session-first-step'))).controller!.text, 'قراءة الفصل');
+    expect(tester.widget<TextField>(find.byKey(const ValueKey<String>('session-resume-note'))).controller!.text, 'ابدأ عند القسم الثالث');
+    expect(fakeState['state'], 0, reason: 'the CTA prepares values but does not start the timer');
+    expect(savedSettings, isEmpty, reason: 'the user must review and choose Start');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); tester.view.resetViewPadding();
+  });
+
   testWidgets('active timer has pause and finish actions', (tester) async {
     fakeState = {'state': 1, 'left': 61000, 'total': 3000000, 'task': 'قراءة', 'visual': 9, 'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
     await tester.pumpWidget(const MasarApp()); await tester.pump(const Duration(milliseconds: 60));

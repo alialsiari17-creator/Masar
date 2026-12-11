@@ -201,6 +201,16 @@ List<FlowTask> proposeFlowReschedule(List<FlowTask> tasks, int startIndex, int d
 }
 String formatFlowMinute(int m) => '${(m~/60).toString().padLeft(2,'0')}:${(m%60).toString().padLeft(2,'0')}';
 
+int remainingFlowMinutes(FlowTask task, int minuteOfDay) =>
+    (task.endMinute - minuteOfDay).clamp(0, 1440).toInt();
+
+String firstIncompleteFlowStep(FlowTask task) {
+  for (var index = 0; index < task.subtasks.length; index++) {
+    if (!task.isSubtaskComplete(index)) return task.subtasks[index];
+  }
+  return '';
+}
+
 void main() => runApp(const MasarApp());
 
 class MasarApp extends StatelessWidget {
@@ -743,6 +753,15 @@ Future<void> _openReschedule() async {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _prepareFlowSession(FlowTask task) async {
+    final minuteOfDay = _flowNow.hour * 60 + _flowNow.minute;
+    _task.text = task.title;
+    _minutes.text = '${remainingFlowMinutes(task, minuteOfDay).clamp(1, 1440).toInt()}';
+    _firstStep.text = firstIncompleteFlowStep(task);
+    _sessionResumeNote.text = task.resumeNote;
+    await _openSetup();
+  }
+
   Future<void> _openSetup() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -756,18 +775,20 @@ Future<void> _openReschedule() async {
           children: [
             const SizedBox(height: 22),
             TextField(
+              key: const ValueKey<String>('session-task-title'),
               controller: _task,
               textInputAction: TextInputAction.next,
               decoration: _inputDecoration('ما الذي تريد إنجازه؟', Icons.edit_note_rounded),
             ),
             const SizedBox(height: 10),
-            TextField(controller: _firstStep, textInputAction: TextInputAction.next,
+            TextField(key: const ValueKey<String>('session-first-step'), controller: _firstStep, textInputAction: TextInputAction.next,
               decoration: _inputDecoration('أول خطوة صغيرة', Icons.flag_outlined)),
             const SizedBox(height: 10),
-            TextField(controller: _sessionResumeNote, maxLines: 2,
+            TextField(key: const ValueKey<String>('session-resume-note'), controller: _sessionResumeNote, maxLines: 2,
               decoration: _inputDecoration('ملاحظة للعودة بعد التوقف', Icons.bookmark_outline_rounded)),
             const SizedBox(height: 14),
             TextField(
+              key: const ValueKey<String>('session-duration-minutes'),
               controller: _minutes,
               keyboardType: TextInputType.number,
               decoration: _inputDecoration('المدة بالدقائق', Icons.schedule_rounded),
@@ -1015,7 +1036,15 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           const SizedBox(height: 4),
           Text('${formatFlowMinute(task.startMinute)}–${formatFlowMinute(task.endMinute)}',
             style: TextStyle(fontSize: 9, color: active ? const Color(0xFF65745F) : muted)),
-          if (task.subtasks.isNotEmpty) Text('${task.completedSubtaskCount}/${task.subtasks.length} خطوات مكتملة',style:TextStyle(fontSize:9,color:muted)),
+          if (task.subtasks.isNotEmpty) ...[
+            Text('${task.completedSubtaskCount}/${task.subtasks.length} خطوات مكتملة',style:TextStyle(fontSize:9,color:muted)),
+            if (active) Padding(padding: const EdgeInsets.only(top: 5), child: LinearProgressIndicator(
+              value: task.completedSubtaskCount / task.subtasks.length, minHeight: 4,
+              color: mint, backgroundColor: outlineColor.withAlpha(45))),
+          ],
+          if (active) Text('متبقي ${remainingFlowMinutes(task, _flowNow.hour * 60 + _flowNow.minute)} دقيقة',
+            key: const ValueKey<String>('flow-current-time-remaining'),
+            style: TextStyle(fontSize:10,color:muted,fontWeight:FontWeight.w700)),
           if (active && task.resumeNote.isNotEmpty) Text(task.resumeNote,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:muted)),
         ],
       ]),
@@ -1038,6 +1067,21 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
               label: Text('إدارة')),
           ]),
         slots,
+        if (s.current != null) ...[
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            key: const ValueKey<String>('flow-current-session-setup'),
+            onPressed: () => _prepareFlowSession(s.current!),
+            icon: const Icon(Icons.playlist_add_check_circle_rounded),
+            label: const Text('جهّز جلسة المهمة'),
+            style: FilledButton.styleFrom(backgroundColor: mint, foregroundColor: ink,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+          )),
+          const SizedBox(height: 4),
+          Text('تُملأ بيانات الجلسة فقط؛ ابدأها بعد مراجعتها', textAlign: TextAlign.center,
+            style: TextStyle(color: muted, fontSize: 10)),
+        ],
         const SizedBox(height: 7),
         Text(_flowTasks.isEmpty ? 'أضف مهام اليوم لتنتقل بينها تلقائيًا حسب الوقت' : 'تتغير المهمة الحالية تلقائيًا مع وقت الجهاز',
           textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
