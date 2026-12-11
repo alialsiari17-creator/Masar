@@ -1268,7 +1268,7 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
     final left = _remaining, p = progressOf(widget.totalMilliseconds, left), time = clock(left);
     final paintedProgress=visualProgressOf(p,widget.visualSpeed,widget.reverseVisual);
     final size = MediaQuery.sizeOf(context).width < 360 ? 34.0 : 42.0;
-    final art = CustomPaint(painter: TimerShapePainter(progress: paintedProgress, style: widget.visual), child: const SizedBox.expand());
+    final art = CustomPaint(key: ValueKey<String>(widget.expanded ? 'timer-art-expanded' : 'timer-art-inline'), painter: TimerShapePainter(progress: paintedProgress, style: widget.visual), child: const SizedBox.expand());
     if (widget.expanded) {
       if (widget.shapeOnly) return art;
       return Column(children: [

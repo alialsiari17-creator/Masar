@@ -240,7 +240,8 @@ void main() {
     tester.view.devicePixelRatio = 1; tester.view.physicalSize = const Size(360, 800); tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
     await tester.pumpWidget(const MasarApp()); await tester.pump(const Duration(milliseconds: 60));
     await tester.tap(find.byTooltip('عرض كامل')); await tester.pump(const Duration(milliseconds: 250));
-    final art = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TimerShapePainter); expect(art, findsOneWidget);
+    final art = find.byKey(const ValueKey<String>('timer-art-expanded')); expect(art, findsOneWidget);
+    expect(tester.widget<CustomPaint>(art).painter, isA<TimerShapePainter>());
     expect(tester.getRect(art).top, greaterThanOrEqualTo(24)); expect(tester.getRect(art).bottom, lessThanOrEqualTo(776));
     expect(tester.getRect(find.text('اضبط جلسة')).bottom, lessThan(800 - 24)); expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink()); tester.view.resetPhysicalSize(); tester.view.resetDevicePixelRatio(); tester.view.resetViewPadding();
@@ -361,7 +362,9 @@ testWidgets('expanded timer keeps controls safe at 200% text scale on compact sc
   // The live timer intentionally keeps its ticker active; use bounded frames.
   await tester.pump(const Duration(milliseconds: 250));
   expect(tester.takeException(), isNull, reason: 'expanded screen at 200% text scale');
-  final art = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is TimerShapePainter);
+  final art = find.byKey(const ValueKey<String>('timer-art-expanded'));
+  expect(art, findsOneWidget);
+  expect(tester.widget<CustomPaint>(art).painter, isA<TimerShapePainter>());
   expect(tester.getRect(art).top, greaterThanOrEqualTo(24)); expect(tester.getRect(art).bottom, lessThanOrEqualTo(544));
   expect(find.text('إيقاف مؤقت'), findsOneWidget);
   expect(find.text('إنهاء'), findsOneWidget);
@@ -377,7 +380,7 @@ testWidgets('running timer preserves remaining time when entering and leaving fu
   tester.view.physicalSize = const Size(360, 800);
   tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
   fakeState = {'state': 1, 'left': 300000, 'total': 300000, 'task': 'قراءة',
-    'visual': 0, 'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
+    'visual': 0, 'sound': 0, 'tick': false, 'focus': false, 'interval': 0, 'reduceMotion': true};
 
   await tester.pumpWidget(const MasarApp());
   await tester.pump(const Duration(milliseconds: 100));
