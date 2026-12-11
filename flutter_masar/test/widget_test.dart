@@ -636,6 +636,34 @@ expect(service, isNot(contains('FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK')));
     expect(shapeNames.skip(10).every((name) => name.contains('نقطة')), isTrue);
   });
 
+  testWidgets('palette selection rebuilds themed surfaces and repaints the timer', (tester) async {
+    addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpWidget(const MasarApp());
+    await tester.pump(const Duration(milliseconds: 60));
+    final art = find.byKey(const ValueKey<String>('timer-art-inline'));
+    final initial = tester.widget<CustomPaint>(art).painter as TimerShapePainter;
+    expect(initial.paletteIndex, 0);
+    final initialSurface = softSurfaceColor;
+    paletteSelection.value = 2;
+    await tester.pump();
+    final changed = tester.widget<CustomPaint>(art).painter as TimerShapePainter;
+    expect(changed.paletteIndex, 2);
+    expect(changed.shouldRepaint(initial), isTrue);
+    expect(softSurfaceColor, isNot(initialSurface));
+    highContrastSelection.value = true;
+    await tester.pump();
+    final contrastPainter = tester.widget<CustomPaint>(art).painter as TimerShapePainter;
+    expect(contrastPainter.highContrast, isTrue);
+    expect(surfaceColor, Colors.white);
+    expect(selectedSurfaceColor, const Color(0xFFECECEC));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
 
   testWidgets('timer artwork advances smoothly while the digital clock updates once per second', (tester) async {
     addTearDown(() => tester.platformDispatcher.clearAllTestValues());

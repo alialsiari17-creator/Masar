@@ -24,6 +24,12 @@ Color get canvasColor => highContrastSelection.value ? Colors.white : activePale
 Color get panelColor => highContrastSelection.value ? Colors.white : activePalette.panel;
 Color get mint => highContrastSelection.value ? const Color(0xFF155724) : activePalette.accent;
 Color get muted => highContrastSelection.value ? const Color(0xFF303030) : activePalette.muted;
+Color get surfaceColor => highContrastSelection.value ? Colors.white : activePalette.panel;
+Color get subtleSurfaceColor => highContrastSelection.value ? const Color(0xFFF2F2F2) : Color.lerp(activePalette.panel, activePalette.canvas, .48)!;
+Color get softSurfaceColor => highContrastSelection.value ? const Color(0xFFF7F7F7) : Color.lerp(activePalette.panel, activePalette.canvas, .68)!;
+Color get selectedSurfaceColor => highContrastSelection.value ? const Color(0xFFECECEC) : Color.lerp(activePalette.panel, activePalette.accent, .22)!;
+Color get outlineColor => highContrastSelection.value ? const Color(0xFF303030) : Color.lerp(activePalette.ink, activePalette.canvas, .78)!;
+Color get selectedOutlineColor => highContrastSelection.value ? const Color(0xFF101010) : Color.lerp(activePalette.ink, activePalette.accent, .38)!;
 const shapeNames = <String>[
   'دائرة التمدد', 'الشمعة', 'الامتلاء', 'الساعة الرملية', 'الشروق',
   'مكعبات', 'نمو النبات', 'القمر', 'الجبل', 'النافذة',
@@ -539,7 +545,7 @@ Future<void> _openReschedule() async {
     await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,
       builder:(sc)=>StatefulBuilder(builder:(sc,refresh)=>SafeArea(child:Container(
         constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(sc).height*.88),
-        decoration:const BoxDecoration(color:Colors.white,borderRadius:BorderRadius.vertical(top:Radius.circular(28))),
+        decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.vertical(top:Radius.circular(28))),
         child:SingleChildScrollView(padding:EdgeInsets.fromLTRB(20,18,20,20+MediaQuery.viewInsetsOf(sc).bottom),
           child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Text('خطة فلو اليومية',textAlign:TextAlign.right,style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
@@ -885,12 +891,12 @@ Future<void> _openPreferences() async {
                 child: InkWell(borderRadius: BorderRadius.circular(15), onTap: () {
                   updateSheet(() => _visual = visualIndex); unawaited(_saveSettings());
                 }, child: Container(padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(color: selected ? const Color(0xFFEAF4DC) : const Color(0xFFF8FAF7),
-                    borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? const Color(0xFF6F9850) : const Color(0xFFE3E9E0), width: selected ? 1.5 : 1)),
+                  decoration: BoxDecoration(color: selected ? selectedSurfaceColor : softSurfaceColor,
+                    borderRadius: BorderRadius.circular(15), border: Border.all(color: selected ? selectedOutlineColor : outlineColor, width: selected ? 1.5 : 1)),
                   child: Stack(fit: StackFit.expand, children: [
 Align(alignment: AlignmentDirectional.topStart, child: SizedBox(width: 42, height: 42,
-child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: visualIndex))))),
-if (selected) Align(alignment: AlignmentDirectional.topEnd, child: Icon(Icons.check_circle_rounded, size: 20, color: const Color(0xFF557D3A))),
+child: ClipRRect(borderRadius: BorderRadius.circular(9), child: CustomPaint(painter: TimerShapePainter(progress: .64, style: visualIndex, paletteIndex: paletteSelection.value, highContrast: highContrastSelection.value))))),
+if (selected) Align(alignment: AlignmentDirectional.topEnd, child: Icon(Icons.check_circle_rounded, size: 20, color: selectedOutlineColor)),
 PositionedDirectional(start: 0, end: 0, bottom: 0, child: Text(shapeNames[index], maxLines: largeText ? 3 : 2,
 softWrap: true, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
 style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: ink))),
@@ -941,13 +947,13 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     return SafeArea(top: false, child: Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
       padding: EdgeInsets.fromLTRB(22, 10, 22, 22 + bottom),
-      decoration: const BoxDecoration(color: Colors.white,
+      decoration: BoxDecoration(color: surfaceColor,
         borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
       child: SingleChildScrollView(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
         children: [
           Center(child: Container(width: 42, height: 4,
-            decoration: BoxDecoration(color: const Color(0xFFDCE2DD), borderRadius: BorderRadius.circular(8)))),
+            decoration: BoxDecoration(color: outlineColor.withAlpha(90), borderRadius: BorderRadius.circular(8)))),
           const SizedBox(height: 21),
           Text(title, style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: ink)),
           const SizedBox(height: 5),
@@ -960,12 +966,12 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
 
   InputDecoration _inputDecoration(String label, IconData icon) => InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: const Color(0xFF72846C)),
+        prefixIcon: Icon(icon, color: muted),
         filled: true,
-        fillColor: const Color(0xFFF5F7F4),
+        fillColor: subtleSurfaceColor,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE4E9E3))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF7D9C68), width: 1.5)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: outlineColor.withAlpha(110))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: mint, width: 1.5)),
       );
 
   Widget _flowPanel() {
@@ -986,16 +992,16 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       constraints: BoxConstraints(minHeight: active ? 112 : 84),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFFEAF4DC) : Colors.white,
+        color: active ? selectedSurfaceColor : surfaceColor,
         borderRadius: BorderRadius.circular(17),
         border: Border.all(
-          color: active ? const Color(0xFF78A45C) : const Color(0xFFE6EBE5),
+          color: active ? selectedOutlineColor : outlineColor,
           width: active ? 1.5 : 1,
         ),
       ),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Text(label, textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 10, color: active ? const Color(0xFF557D3A) : muted, fontWeight: FontWeight.w700)),
+          style: TextStyle(fontSize: 10, color: active ? selectedOutlineColor : muted, fontWeight: FontWeight.w700)),
         const SizedBox(height: 5),
         if (active)
           AnimatedSwitcher(
@@ -1023,7 +1029,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
             Expanded(flex: 2, child: current), const SizedBox(width: 5), Expanded(child: next)]);
     return Container(
       padding: const EdgeInsets.fromLTRB(13, 13, 13, 14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(23)),
+      decoration: BoxDecoration(color: surfaceColor, borderRadius: BorderRadius.circular(23), border: Border.all(color: outlineColor.withAlpha(45))),
       child: Column(children: [
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8, runSpacing: 0, children: [
@@ -1099,7 +1105,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
             tooltip: 'الإعدادات',
             onPressed: _openPreferences,
             icon: Icon(Icons.tune_rounded),
-            style: IconButton.styleFrom(backgroundColor: const Color(0xFFE6EBE3), foregroundColor: ink),
+            style: IconButton.styleFrom(backgroundColor: subtleSurfaceColor, foregroundColor: ink),
           ),
         ],
       );
@@ -1107,12 +1113,12 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
   Widget _statusPill() => Container(
     key: const ValueKey<String>('timer-status-pill'),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-    decoration: BoxDecoration(color: const Color(0xFFEAF4DC), borderRadius: BorderRadius.circular(30)),
+    decoration: BoxDecoration(color: selectedSurfaceColor, borderRadius: BorderRadius.circular(30), border: Border.all(color: outlineColor.withAlpha(45))),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF6D9C4D), shape: BoxShape.circle)),
+      Container(width: 7, height: 7, decoration: BoxDecoration(color: mint, shape: BoxShape.circle)),
       const SizedBox(width: 6),
       Flexible(child: Text(_statusLabel, maxLines: 2, softWrap: true, overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: Color(0xFF486339), fontSize: 10, fontWeight: FontWeight.w700))),
+        style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w700))),
     ]),
   );
 
@@ -1120,8 +1126,8 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     final compactHeader = MediaQuery.sizeOf(context).width < 390 ||
         MediaQuery.textScalerOf(context).scale(12) >= 18;
     final h = (screenHeight * .37).clamp(245.0, 330.0).toDouble();
-    return Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26),
-      border: Border.all(color: const Color(0xFFE3EADF)), boxShadow: const [BoxShadow(color: Color(0x1014202B), blurRadius: 20, offset: Offset(0, 7))]),
+    return Container(decoration: BoxDecoration(color: surfaceColor, borderRadius: BorderRadius.circular(26),
+      border: Border.all(color: outlineColor.withAlpha(55)), boxShadow: [BoxShadow(color: ink.withAlpha(16), blurRadius: 20, offset: const Offset(0, 7))]),
       child: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 11, 10, 0), child: compactHeader
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1218,7 +1224,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       label: Text('إنهاء'),
       style: OutlinedButton.styleFrom(
         foregroundColor: ink,
-        side: const BorderSide(color: Color(0x667F9291)),
+        side: BorderSide(color: outlineColor.withAlpha(150)),
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
@@ -1246,7 +1252,12 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: Listenable.merge([paletteSelection, highContrastSelection]),
+    builder: (context, _) => _buildScreen(context),
+  );
+
+  Widget _buildScreen(BuildContext context) => PopScope(
     canPop: !_fullScreen && (!_focus || _state != 1),
     onPopInvokedWithResult: (didPop, result) { if (!didPop) { if (_shapeOnly) { setState(() => _shapeOnly = false); } else if (_fullScreen) { setState(() => _fullScreen = false); } else { unawaited(_confirmAndLeave()); } } },
     child: Scaffold(
@@ -1271,7 +1282,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
       ])),),
       ),
       bottomNavigationBar: _fullScreen ? null : SafeArea(top: false, minimum: const EdgeInsets.only(bottom: 4),
-        child: Container(padding: const EdgeInsets.fromLTRB(18, 8, 18, 10), color: const Color(0xFFF3F5F2), child: _controls())),
+        child: Container(padding: const EdgeInsets.fromLTRB(18, 8, 18, 10), color: canvasColor, child: _controls())),
     ),
   );
 
@@ -1407,6 +1418,8 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
               widget.reverseVisual,
             ),
             style: widget.visual,
+            paletteIndex: paletteSelection.value,
+            highContrast: highContrastSelection.value,
           ),
           child: child,
         );
@@ -1431,9 +1444,9 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
             decoration: BoxDecoration(
-              color: Colors.white.withAlpha(242),
+              color: surfaceColor.withAlpha(242),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0x33738478)),
+              border: Border.all(color: outlineColor.withAlpha(55)),
               boxShadow: const [BoxShadow(color: Color(0x1714202B), blurRadius: 14, offset: Offset(0, 4))],
             ),
             child: _clockSwitcher(size),
@@ -1463,21 +1476,28 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
   }
 }
 class TimerShapePainter extends CustomPainter {
-  const TimerShapePainter({required this.progress, required this.style});
-  final double progress; final int style;
+  const TimerShapePainter({required this.progress, required this.style, this.paletteIndex = 0, this.highContrast = false});
+  final double progress; final int style, paletteIndex; final bool highContrast;
   @override void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final green=activePalette.accent,lime=activePalette.highlight,gold=activePalette.gold,sky=activePalette.sky;
+    final palette = masarPalettes[paletteIndex.clamp(0, masarPalettes.length - 1).toInt()];
+    final green = highContrast ? const Color(0xFF155724) : palette.accent;
+    final lime = highContrast ? const Color(0xFF2E7D32) : palette.highlight;
+    final gold = highContrast ? const Color(0xFF8A5A00) : palette.gold;
+    final sky = highContrast ? const Color(0xFF0E4A65) : palette.sky;
+    final neutral = highContrast ? const Color(0xFFF2F2F2) : Color.lerp(palette.panel, palette.canvas, .58)!;
+    final topSurface = highContrast ? Colors.white : Color.lerp(palette.panel, palette.canvas, .16)!;
+    final edgeColor = highContrast ? Colors.black54 : Color.lerp(palette.ink, palette.canvas, .52)!;
     final p = progress.clamp(0.0, 1.0).toDouble(), w = size.width, h = size.height, c = Offset(w/2,h/2), full = Offset.zero & size;
-    final bg = Paint()..shader = const LinearGradient(begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[Color(0xFFF9FBF6),Color(0xFFEDF3E8)]).createShader(full);
-    final edge = Paint()..color=const Color(0x55748A68)..style=PaintingStyle.stroke..strokeWidth=1.5..isAntiAlias=true;
+    final bg = Paint()..shader = LinearGradient(begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[topSurface,neutral]).createShader(full);
+    final edge = Paint()..color=edgeColor.withAlpha(145)..style=PaintingStyle.stroke..strokeWidth=1.5..isAntiAlias=true;
     canvas.drawRect(full,bg);
     canvas.save();
     canvas.clipRect(full);
     switch(style) {
       case 0: final r=circleExpansionRadius(size,p), rect=Rect.fromCircle(center:c,radius:r); final paint=Paint()..shader=RadialGradient(colors:[lime,green]).createShader(rect); canvas.drawCircle(c,r,paint); break;
       case 1:
-        final body=RRect.fromRectAndRadius(Rect.fromLTWH(w*.31,h*.08,w*.38,h*.82),Radius.circular(w*.08)); canvas.drawRRect(body,Paint()..color=const Color(0x33567549));
+        final body=RRect.fromRectAndRadius(Rect.fromLTWH(w*.31,h*.08,w*.38,h*.82),Radius.circular(w*.08)); canvas.drawRRect(body,Paint()..color=green.withAlpha(42));
         final rem=1-p; if(rem>.005){final top=body.bottom-body.height*rem, wax=Rect.fromLTRB(body.left+2,top,body.right-2,body.bottom-2); canvas.save();canvas.clipRRect(body);canvas.drawRect(wax,Paint()..shader=LinearGradient(colors:[gold,lime,green],begin:Alignment.topCenter,end:Alignment.bottomCenter).createShader(wax));canvas.restore();
           final fy=math.max(h*.04,top-h*.06);final flame=Path()..moveTo(c.dx,fy-h*.09)..quadraticBezierTo(c.dx+w*.055,fy-h*.01,c.dx,fy+h*.05)..quadraticBezierTo(c.dx-w*.055,fy-h*.01,c.dx,fy-h*.09)..close();canvas.drawPath(flame,Paint()..color=gold);}
         canvas.drawRRect(body,edge);break;
@@ -1487,21 +1507,21 @@ class TimerShapePainter extends CustomPainter {
         final top=h*.42*(1-p);if(top>0){final y=h*.08+top,path=Path()..moveTo(w*.16,h*.08)..lineTo(w*.84,h*.08)..lineTo(c.dx+w*.34*(1-p),y)..lineTo(c.dx-w*.34*(1-p),y)..close();canvas.drawPath(path,Paint()..color=gold);}
         final bottom=h*.4*p;if(bottom>0){final y=h*.92-bottom,path=Path()..moveTo(w*.16,h*.92)..lineTo(w*.84,h*.92)..lineTo(c.dx+w*.34*p,y)..lineTo(c.dx-w*.34*p,y)..close();canvas.drawPath(path,Paint()..color=green);}canvas.restore();canvas.drawPath(frame,edge);break;
       case 4:
-        final horizon=h*.7;canvas.drawRect(Rect.fromLTWH(0,horizon,w,h-horizon),Paint()..color=const Color(0xFFE7EFD9));canvas.drawLine(Offset(0,horizon),Offset(w,horizon),edge);final r=math.min(w*.27,h*.56)*(.12+.88*p);canvas.drawCircle(Offset(c.dx,horizon),r,Paint()..color=gold);canvas.drawRect(Rect.fromLTWH(0,horizon,w,h-horizon),Paint()..color=const Color(0xFFE7EFD9));break;
+        final horizon=h*.7;canvas.drawRect(Rect.fromLTWH(0,horizon,w,h-horizon),Paint()..color=neutral);canvas.drawLine(Offset(0,horizon),Offset(w,horizon),edge);final r=math.min(w*.27,h*.56)*(.12+.88*p);canvas.drawCircle(Offset(c.dx,horizon),r,Paint()..color=gold);canvas.drawRect(Rect.fromLTWH(0,horizon,w,h-horizon),Paint()..color=neutral);break;
       case 5:
         const cols=10,rows=7;final gap=math.max(2.0,math.min(w,h)*.012),cw=(w-gap*(cols-1))/cols,ch=(h-gap*(rows-1))/rows,count=(p*cols*rows).round();
-        for(var i=0;i<cols*rows;i++){final rect=Rect.fromLTWH((i%cols)*(cw+gap),(i~/cols)*(ch+gap),cw,ch);canvas.drawRRect(RRect.fromRectAndRadius(rect,Radius.circular(gap+1)),Paint()..color=i<count?(i~/cols).isEven?green:lime:const Color(0x1C71805E));}break;
+        for(var i=0;i<cols*rows;i++){final rect=Rect.fromLTWH((i%cols)*(cw+gap),(i~/cols)*(ch+gap),cw,ch);canvas.drawRRect(RRect.fromRectAndRadius(rect,Radius.circular(gap+1)),Paint()..color=i<count?(i~/cols).isEven?green:lime:green.withAlpha(28));}break;
       case 6:
         canvas.drawLine(Offset(w*.08,h*.9),Offset(w*.92,h*.9),edge);final top=h*(.88-.72*p),stem=Path()..moveTo(c.dx,h*.9)..cubicTo(c.dx-w*.05,h*.62,c.dx+w*.05,h*.36,c.dx,top);canvas.drawPath(stem,Paint()..color=green..style=PaintingStyle.stroke..strokeWidth=math.max(3.0,w*.012)..strokeCap=StrokeCap.round);
         for(var i=0;i<6;i++){if(p<(i+1)/7)continue;final y=h*(.78-i*.105),side=i.isEven?-1.0:1.0;canvas.save();canvas.translate(c.dx+side*w*.12,y);canvas.rotate(side*-.4);canvas.drawOval(Rect.fromCenter(center:Offset.zero,width:w*.25,height:h*.105),Paint()..color=i.isEven?green:lime);canvas.restore();}if(p>.04)canvas.drawCircle(Offset(c.dx,top),math.min(w,h)*.035,Paint()..color=gold);break;
       case 7:
-        final r=math.max(w,h)*.43,moon=Rect.fromCircle(center:c,radius:r);canvas.drawCircle(c,r,Paint()..color=const Color(0x223E5460));canvas.save();canvas.clipPath(Path()..addOval(moon));canvas.drawRect(Rect.fromLTWH(moon.left,moon.top,moon.width*p,moon.height),Paint()..color=const Color(0xFFFFD984));canvas.restore();canvas.drawCircle(c,r,edge);break;
+        final r=math.max(w,h)*.43,moon=Rect.fromCircle(center:c,radius:r);canvas.drawCircle(c,r,Paint()..color=palette.ink.withAlpha(34));canvas.save();canvas.clipPath(Path()..addOval(moon));canvas.drawRect(Rect.fromLTWH(moon.left,moon.top,moon.width*p,moon.height),Paint()..color=const Color(0xFFFFD984));canvas.restore();canvas.drawCircle(c,r,edge);break;
       case 8:
-        canvas.drawRect(full,Paint()..color=sky);final peak=Path()..moveTo(0,h*.68)..lineTo(w*.22,h*.28)..lineTo(w*.39,h*.56)..lineTo(w*.61,h*.12)..lineTo(w*.82,h*.52)..lineTo(w,h*.31)..lineTo(w,h)..lineTo(0,h)..close();canvas.drawPath(peak,Paint()..color=const Color(0x556F8D75));canvas.save();canvas.clipRect(Rect.fromLTRB(0,h*(1-p),w,h));canvas.drawPath(peak,Paint()..color=green);canvas.restore();break;
+        canvas.drawRect(full,Paint()..color=sky);final peak=Path()..moveTo(0,h*.68)..lineTo(w*.22,h*.28)..lineTo(w*.39,h*.56)..lineTo(w*.61,h*.12)..lineTo(w*.82,h*.52)..lineTo(w,h*.31)..lineTo(w,h)..lineTo(0,h)..close();canvas.drawPath(peak,Paint()..color=palette.ink.withAlpha(100));canvas.save();canvas.clipRect(Rect.fromLTRB(0,h*(1-p),w,h));canvas.drawPath(peak,Paint()..color=green);canvas.restore();break;
       case 9:
-        canvas.drawRect(full,Paint()..color=const Color(0xFFE5EDF0));const cols=4,rows=2;final gap=math.max(4.0,math.min(w,h)*.025),px=w*.09,py=h*.1,cw=(w-2*px-gap*(cols-1))/cols,ch=(h-2*py-gap)/rows,count=(p*cols*rows).round();
-        for(var i=0;i<cols*rows;i++){final rect=Rect.fromLTWH(px+(i%cols)*(cw+gap),py+(i~/cols)*(ch+gap),cw,ch);canvas.drawRRect(RRect.fromRectAndRadius(rect,const Radius.circular(5)),Paint()..color=i<count?gold:const Color(0xFFD2DDE0));}canvas.drawRRect(RRect.fromRectAndRadius(full,const Radius.circular(16)),edge);break;
-      case 10: canvas.drawRect(full,Paint()..color=const Color(0xFFF5F8F1));break;
+        canvas.drawRect(full,Paint()..color=topSurface);const cols=4,rows=2;final gap=math.max(4.0,math.min(w,h)*.025),px=w*.09,py=h*.1,cw=(w-2*px-gap*(cols-1))/cols,ch=(h-2*py-gap)/rows,count=(p*cols*rows).round();
+        for(var i=0;i<cols*rows;i++){final rect=Rect.fromLTWH(px+(i%cols)*(cw+gap),py+(i~/cols)*(ch+gap),cw,ch);canvas.drawRRect(RRect.fromRectAndRadius(rect,const Radius.circular(5)),Paint()..color=i<count?gold:edgeColor.withAlpha(65));}canvas.drawRRect(RRect.fromRectAndRadius(full,const Radius.circular(16)),edge);break;
+      case 10: canvas.drawRect(full,Paint()..color=neutral);break;
       case 11:
       case 12:
       case 13:
@@ -1526,9 +1546,9 @@ class TimerShapePainter extends CustomPainter {
           canvas.drawCircle(tangent.position,radius,Paint()..color=green);
         }
         break;
-      default: canvas.drawRect(full,Paint()..color=const Color(0xFFE9F1E1));
+      default: canvas.drawRect(full,Paint()..color=neutral);
     }
     canvas.restore();
   }
-  @override bool shouldRepaint(covariant TimerShapePainter old)=>old.progress!=progress||old.style!=style;
+  @override bool shouldRepaint(covariant TimerShapePainter old)=>old.progress!=progress||old.style!=style||old.paletteIndex!=paletteIndex||old.highContrast!=highContrast;
 }
