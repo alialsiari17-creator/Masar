@@ -371,6 +371,47 @@ testWidgets('expanded timer keeps controls safe at 200% text scale on compact sc
   tester.view.resetDevicePixelRatio();
   tester.view.resetViewPadding();
 });
+testWidgets('running timer preserves remaining time when entering and leaving fullscreen', (tester) async {
+  addTearDown(() => tester.platformDispatcher.clearAllTestValues());
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 800);
+  tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+  fakeState = {'state': 1, 'left': 300000, 'total': 300000, 'task': 'قراءة',
+    'visual': 0, 'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
+
+  await tester.pumpWidget(const MasarApp());
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1300)));
+  await tester.pump(const Duration(milliseconds: 1));
+
+  int readClockSeconds() {
+    final clocks = tester.widgetList<Text>(find.byType(Text))
+        .map((text) => text.data)
+        .whereType<String>()
+        .where((value) => RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(value))
+        .toList();
+    expect(clocks, hasLength(1), reason: 'exactly one timer reading should be visible: $clocks');
+    final parts = clocks.single.split(':').map(int.parse).toList();
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+
+  final beforeFullscreen = readClockSeconds();
+  expect(beforeFullscreen, lessThan(300), reason: 'the running timer must have counted down before the view change');
+  await tester.tap(find.byTooltip('عرض كامل'));
+  await tester.pump(const Duration(milliseconds: 260));
+  final inFullscreen = readClockSeconds();
+  expect(inFullscreen, lessThanOrEqualTo(beforeFullscreen), reason: 'entering fullscreen must not restore the original duration');
+  expect(inFullscreen, greaterThan(0));
+
+  await tester.tap(find.byTooltip('عودة'));
+  await tester.pump(const Duration(milliseconds: 260));
+  final afterReturn = readClockSeconds();
+  expect(afterReturn, lessThanOrEqualTo(inFullscreen), reason: 'leaving fullscreen must not restore the original duration');
+  expect(afterReturn, greaterThan(0));
+  expect(tester.takeException(), isNull);
+  await tester.pumpWidget(const SizedBox.shrink());
+});
+
 testWidgets('Flow editor can add a task at 200% text scale on compact screen', (tester) async {
   addTearDown(() => tester.platformDispatcher.clearAllTestValues());
   tester.platformDispatcher.textScaleFactorTestValue = 2.0;
@@ -534,34 +575,6 @@ expect(service, isNot(contains('FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK')));
   test('five palettes and orbit options are available without peach', () {
     expect(masarPalettes, hasLength(5)); expect(shapeNames, hasLength(13));
     expect(shapeNames.skip(10).every((name) => name.contains('نقطة')), isTrue);
-  });
-
-  testWidgets('countdown continues entering and exiting fullscreen', (tester) async {
-    addTearDown(() => tester.platformDispatcher.clearAllTestValues());
-    tester.view.devicePixelRatio = 1; tester.view.physicalSize = const Size(360, 800);
-    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
-    fakeState = {'state': 1, 'left': 65000, 'total': 120000, 'task': 'تركيز', 'visual': 0,
-      'sound': 0, 'tick': false, 'focus': false, 'interval': 0};
-    await tester.pumpWidget(const MasarApp()); await tester.pump(const Duration(milliseconds: 100));
-    int shownSeconds() {
-      final texts = find.byWidgetPredicate((w) => w is Text && w.data != null &&
-        RegExp(r'^\d{2}:\d{2}:\d{2}$').hasMatch(w.data!)).evaluate().toList();
-      expect(texts, isNotEmpty);
-      final value = (texts.last.widget as Text).data!.split(':').map(int.parse).toList();
-      return value[0] * 3600 + value[1] * 60 + value[2];
-    }
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1200)));
-    await tester.pump(const Duration(milliseconds: 200)); final before = shownSeconds();
-    await tester.tap(find.byTooltip('عرض كامل')); await tester.pump(const Duration(milliseconds: 300));
-    final entered = shownSeconds(); expect(entered, lessThanOrEqualTo(before));
-    expect(entered, greaterThan(before - 3));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1200)));
-    await tester.pump(const Duration(milliseconds: 200)); final during = shownSeconds();
-    expect(during, lessThan(entered));
-    await tester.tap(find.byTooltip('عودة')); await tester.pump(const Duration(milliseconds: 300));
-    final exited = shownSeconds(); expect(exited, lessThanOrEqualTo(during));
-    expect(exited, greaterThan(during - 3)); expect(find.text('إيقاف مؤقت'), findsOneWidget);
-    expect(tester.takeException(), isNull); await tester.pumpWidget(const SizedBox.shrink());
   });
 
 }

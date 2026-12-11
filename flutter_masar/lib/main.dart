@@ -950,10 +950,8 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     final s = resolveFlow(_flowTasks, _flowNow.hour * 60 + _flowNow.minute);
     final stackedSlots = MediaQuery.sizeOf(context).width < 380 ||
         MediaQuery.textScalerOf(context).scale(12) >= 18;
-    Widget slot(String label, FlowTask? task, {bool active = false}) => Material(color: Colors.transparent, child: InkWell(
-      key: ValueKey<String>('flow-slot-$label'), borderRadius: BorderRadius.circular(17),
-      onTap: task == null ? null : () { _task.text = task.title; unawaited(_openSetup()); },
-      child: AnimatedContainer(duration: const Duration(milliseconds: 220),
+    Widget slot(String label, FlowTask? task, {bool active = false}) => AnimatedContainer(
+      duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic,
       constraints: BoxConstraints(minHeight: active ? 112 : 84),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
       decoration: BoxDecoration(
@@ -979,7 +977,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           if (active && task.resumeNote.isNotEmpty) Text(task.resumeNote,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:muted)),
         ],
       ]),
-    )));
+    );
     final previous = slot('السابقة', s.previous);
     final current = slot('الحالية', s.current, active: true);
     final next = slot('التالية', s.next);
@@ -1118,7 +1116,7 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
   }
 
   Widget _expandedTimer() => SafeArea(
-    minimum: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+    minimum: const EdgeInsets.fromLTRB(12, 8, 12, 28),
     child: _shapeOnly
       ? GestureDetector(
           key: const ValueKey<String>('shape-only-exit'),
@@ -1217,7 +1215,14 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
     onPopInvokedWithResult: (didPop, result) { if (!didPop) { if (_shapeOnly) { setState(() => _shapeOnly = false); } else if (_fullScreen) { setState(() => _fullScreen = false); } else { unawaited(_confirmAndLeave()); } } },
     child: Scaffold(
       extendBody: _fullScreen,
-      body: _fullScreen ? _expandedTimer() : SafeArea(bottom: false, child: Column(children: [
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+        child: KeyedSubtree(
+          key: ValueKey<String>(_fullScreen ? 'full-screen' : 'home'),
+          child: _fullScreen ? _expandedTimer() : SafeArea(bottom: false, child: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 8), child: _header()),
         Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), children: [
           Text('خُذ وقتك، وابدأ بهدوء', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
@@ -1225,7 +1230,8 @@ style: TextStyle(fontSize: 12, height: 1.15, fontWeight: selected ? FontWeight.w
           const SizedBox(height: 13), _timerPanel(MediaQuery.sizeOf(context).height),
           const SizedBox(height: 14), _flowPanel(),
         ])),
-      ])),
+      ])),),
+      ),
       bottomNavigationBar: _fullScreen ? null : SafeArea(top: false, minimum: const EdgeInsets.only(bottom: 4),
         child: Container(padding: const EdgeInsets.fromLTRB(18, 8, 18, 10), color: const Color(0xFFF3F5F2), child: _controls())),
     ),
@@ -1267,10 +1273,20 @@ class _SmoothTimerFaceState extends State<SmoothTimerFace> with SingleTickerProv
       if (widget.shapeOnly) return art;
       return Column(children: [
         Padding(padding: const EdgeInsets.symmetric(vertical: 6), child:
-          AnimatedSwitcher(duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 160),
-            child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
-              style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1)))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+            decoration: BoxDecoration(color: Colors.white.withAlpha(242),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0x33738478)),
+              boxShadow: const [BoxShadow(color: Color(0x1714202B), blurRadius: 14, offset: Offset(0, 4))]),
+            child: AnimatedSwitcher(
+              duration: widget.reduceMotion ? Duration.zero : const Duration(milliseconds: 190),
+              switchInCurve: Curves.easeOutCubic, switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(opacity: animation,
+                child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .10), end: Offset.zero).animate(animation), child: child)),
+              child: Text(time, key: ValueKey<String>(time), textDirection: TextDirection.ltr,
+                style: TextStyle(color: ink, fontSize: size, fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2, height: 1.1)))),
         Expanded(child: art),
       ]);
     }
